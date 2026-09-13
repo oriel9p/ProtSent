@@ -128,6 +128,12 @@ scope for the paper's general-purpose-embedding claim, so it should be a deliber
 authors rather than a silent omission. Full numbers: `r2_final/proteingym_maxsim.csv`. ProtSent-V2
 does not train on `dms_cosent.parquet`, so ProteinGym is genuinely held out for these models.
 
+For scale, ESM-2 150M's standard masked-marginal score reaches 0.388 on DMS substitutions (217
+assays, UniProt-then-category average; clinical AUC 0.813), against 0.325-0.346 for every 150M
+MaxSim arm above. Assay count and aggregation differ (214, per-group mean), so this is a reference
+level, not a paired comparison: MaxSim is not a competitive mutation-effect scorer for either model.
+In `r2_final/mlm_zeroshot/`, from ProtBench `8d290f3`.
+
 ## Open items
 
 | # | Item | Severity |
@@ -135,7 +141,7 @@ does not train on `dms_cosent.parquet`, so ProteinGym is genuinely held out for 
 | 1 | SCOPe corpus differs from Table 3 (2,207 vs 100k) | **Blocker** |
 | 2 | Effective rank rests on 4 models — correct prediction, not yet a trend | Medium |
 | 3 | Table B covers 5 tasks x 6 models; EC excluded (multilabel) | Low |
-| 3b | ProteinGym frozen arms OOM: an unprojected 150M arm needs a 26.6 GiB allocation for one 8192-query chunk at 1024 residues. Needs a smaller `_QUERY_CHUNK`. Not chased -- ProteinGym does not discriminate anyway | Low |
+| 3b | ~~ProteinGym frozen arms OOM~~ Resolved: `query_chunk_for_dim` shrinks the chunk for 640-d arms; all four frozen arms are in `proteingym_maxsim.csv` (`campaign/pgym_frozen.sh`) | Done |
 | 4 | Rerank latency measured in MAP recovered, not wall-clock | Low |
 
 ## Excluded by choice

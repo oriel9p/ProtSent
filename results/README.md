@@ -1,6 +1,6 @@
 # Results — where to start
 
-Most of this tree is raw per-run output. Five files carry the conclusions.
+Most of this tree is raw per-run output. Six files carry the conclusions.
 
 | Read this | For |
 |---|---|
@@ -9,6 +9,7 @@ Most of this tree is raw per-run output. Five files carry the conclusions.
 | `benchmarks/cath_eat/CATH_COMPARISON.md` | CATH / ProtTucker-EAT, a separate protocol. |
 | `late_interaction/PAPER_SECTION_DRAFT.md` | **Late-interaction section draft.** Part 1 is manuscript prose; Part 2 is working notes. |
 | `late_interaction/STATUS.md` | Which late-interaction runs are usable, dead, or need rerunning. |
+| `rebuttal_2026/SCOPE_AFDB_STRING_50_RESULTS.md` | SCOPe queries clean below 50% identity to AFDB and STRING (n=92), with paired bootstrap CIs in `tables/`. All-query protocol, so R@1 is not comparable to `RESULTS.md`. Generated in `ddofer/ProteinSentenceTransformers` (`rebuttal_analyses.py`); other paths these files cite live there. |
 
 Regenerate the late-interaction headline numbers without a GPU:
 `python analyze_paired_effects.py --level superfamily`
