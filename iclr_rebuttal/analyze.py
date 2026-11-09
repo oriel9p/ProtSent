@@ -34,7 +34,7 @@ GATE_SCOPE = {"esm2_35m": (0.499, 0.761, 0.421), "protsent_35m": (0.685, 0.922, 
               "esm2_150m": (0.554, 0.770, 0.424), "protsent_150m": (0.743, 0.937, 0.705),
               "esmc_300m": (0.371, 0.579, 0.221), "ismc_300m": (0.430, 0.659, 0.273),
               "protsent_esmc_300m": (0.797, 0.954, 0.769)}
-GATE_CATH_H = {"esm2_35m": 40.7, "protsent_35m": 56.7, "esm2_150m": 43.3,
+GATE_CATH_H = {"esm2_650m": 42.7, "esm2_35m": 40.7, "protsent_35m": 56.7, "esm2_150m": 43.3,
                "protsent_150m": 62.7, "esmc_300m": 18.7, "ismc_300m": 25.3}
 GATE_ARI = {"esm2_35m": 0.054, "protsent_35m": 0.507}
 TOPK = 128

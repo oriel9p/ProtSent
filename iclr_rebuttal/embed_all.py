@@ -26,6 +26,7 @@ ARMS = {
     "esmc_300m": "Synthyra/ESMplusplus_small",
     "ismc_300m": "/storage/models/ISM-C-300M",
     "protsent_esmc_300m": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+    "esm2_650m": "facebook/esm2_t33_650M_UR50D",
 }
 PFAM_N, PFAM_SEED = 50_000, 0
 
