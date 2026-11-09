@@ -67,7 +67,8 @@ def main() -> int:
     a = ap.parse_args()
     meta = json.loads((ROOT / "results/iclr_rebuttal/embeddings/inputs.json").read_text())
     seqs, fam = meta["seqs"]["scope"], np.asarray(meta["labels"]["scope_family"])
-    fit_seqs = meta["seqs"]["pfam_fit"][:N_FIT]
+    excl = set(json.loads((ROOT / "results/iclr_rebuttal/embeddings/pfam_fit_exclude.json").read_text())["idx"])
+    fit_seqs = [s for i, s in enumerate(meta["seqs"]["pfam_fit"]) if i not in excl][:N_FIT]
     dev = "cuda"
     mve, _ = li.build_multivector_encoder(ARMS[a.arm], proj_dim=0, max_seq_length=1024, device=dev)
     enc = lambda s: [torch.as_tensor(np.asarray(t), dtype=torch.float32)

@@ -118,7 +118,8 @@ def main() -> int:
     res, perq = {"scope": {}, "cath": {}, "geometry": {}, "exclusive": {}, "gates": {}}, {}
     for a in arms:
         X = load[a]
-        fits = {"pfam": X["pfam_fit"], "cathlookup": X["cath_lookup"], "transductive": X["scope"]}
+        keep = np.setdiff1d(np.arange(len(X["pfam_fit"])), json.loads((EMB / "pfam_fit_exclude.json").read_text())["idx"])
+        fits = {"pfam": X["pfam_fit"][keep], "cathlookup": X["cath_lookup"], "transductive": X["scope"]}
         variants = {"raw": lambda x: x}
         for fname, F in fits.items():
             for kind in ("centered", "full", "top128"):
