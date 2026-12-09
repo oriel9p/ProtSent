@@ -1,0 +1,297 @@
+{
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "pooled_fit_domains": 49055,
+  "residue_fit_domains": 3000,
+  "residue_fit_residues": 453216,
+  "scope_residues": 343212,
+  "cached_residue_bytes": 1317934080,
+  "bytes_by_cache": {
+    "raw": 1317934080,
+    "white": 1317934080,
+    "white_fp16": 658967040,
+    "white128_fp16": 87862272
+  },
+  "pooled_cosine_check": {
+    "min": 0.9999998211860657,
+    "median": 1.0
+  },
+  "seconds": {
+    "load_checkpoint": 0.6996356430026935,
+    "encode_scope": 17.040138324999134,
+    "encode_residue_fit": 22.030772578000324,
+    "fit_residue_whitening": 0.12846411499776877,
+    "apply_residue_whitening": 0.12339934999181423,
+    "cache_whitened_fp16": 0.025376760007929988,
+    "cache_whitened_128_fp16": 0.09002909899572842,
+    "fit_pooled_whitening": 0.7904455209936714,
+    "apply_pooled_whitening": 0.038790630002040416,
+    "full_cosine_rank_raw": 0.11830975300108548,
+    "score_top30|family|raw|raw": 0.636994656000752,
+    "score_top30|family|raw|white": 0.630079399998067,
+    "score_top30|family|raw|white_fp16": 0.44786420300079044,
+    "score_top30|family|raw|white128_fp16": 0.24704625000595115,
+    "score_top30|other_family|raw|raw": 0.6502058820042294,
+    "score_top30|other_family|raw|white": 0.6495806669990998,
+    "score_top30|other_family|raw|white_fp16": 0.22238270100206137,
+    "score_top30|other_family|raw|white128_fp16": 0.22105897800065577,
+    "full_cosine_rank_white": 0.16772505499830004,
+    "score_top30|family|white|raw": 0.6462889799877303,
+    "score_top30|family|white|white": 0.646337586993468,
+    "score_top30|other_family|white|raw": 0.6713993169978494,
+    "score_top30|other_family|white|white": 0.6712086379993707
+  },
+  "metrics": {
+    "family|raw|pooled|hit1": 0.7950383933845245,
+    "family|raw|pooled|ap": 0.7684897217601324,
+    "family|raw|raw|10|hit1": 0.8139397519196693,
+    "family|raw|raw|10|ap": 0.7840572484385434,
+    "family|raw|raw|30|hit1": 0.8151210868281158,
+    "family|raw|raw|30|ap": 0.7926085752770048,
+    "family|raw|white|10|hit1": 0.819846426461902,
+    "family|raw|white|10|ap": 0.7872385063059378,
+    "family|raw|white|30|hit1": 0.8216184288245718,
+    "family|raw|white|30|ap": 0.7977626632585049,
+    "family|raw|white_fp16|10|hit1": 0.819846426461902,
+    "family|raw|white_fp16|10|ap": 0.7872385063059378,
+    "family|raw|white_fp16|30|hit1": 0.8216184288245718,
+    "family|raw|white_fp16|30|ap": 0.7977606956454918,
+    "family|raw|white128_fp16|10|hit1": 0.8121677495569994,
+    "family|raw|white128_fp16|10|ap": 0.7805279110465339,
+    "family|raw|white128_fp16|30|hit1": 0.813349084465446,
+    "family|raw|white128_fp16|30|ap": 0.7853025420740488,
+    "other_family|raw|pooled|hit1": 0.7927710843373494,
+    "other_family|raw|pooled|ap": 0.5875336383504006,
+    "other_family|raw|raw|10|hit1": 0.8192771084337349,
+    "other_family|raw|raw|10|ap": 0.5989312952084889,
+    "other_family|raw|raw|30|hit1": 0.8198795180722892,
+    "other_family|raw|raw|30|ap": 0.6097684342317743,
+    "other_family|raw|white|10|hit1": 0.8301204819277108,
+    "other_family|raw|white|10|ap": 0.6017794667526042,
+    "other_family|raw|white|30|hit1": 0.8331325301204819,
+    "other_family|raw|white|30|ap": 0.6163748543987291,
+    "other_family|raw|white_fp16|10|hit1": 0.8301204819277108,
+    "other_family|raw|white_fp16|10|ap": 0.6017794667526042,
+    "other_family|raw|white_fp16|30|hit1": 0.8331325301204819,
+    "other_family|raw|white_fp16|30|ap": 0.616371229554359,
+    "other_family|raw|white128_fp16|10|hit1": 0.8,
+    "other_family|raw|white128_fp16|10|ap": 0.5929104176577498,
+    "other_family|raw|white128_fp16|30|hit1": 0.8018072289156627,
+    "other_family|raw|white128_fp16|30|ap": 0.5988924202236504,
+    "family|white|pooled|hit1": 0.8027170702894271,
+    "family|white|pooled|ap": 0.7655714103394006,
+    "family|white|raw|10|hit1": 0.8103957471943296,
+    "family|white|raw|10|ap": 0.7749119683365384,
+    "family|white|raw|30|hit1": 0.8139397519196693,
+    "family|white|raw|30|ap": 0.783891580621147,
+    "family|white|white|10|hit1": 0.8174837566450088,
+    "family|white|white|10|ap": 0.7786438917327214,
+    "family|white|white|30|hit1": 0.8216184288245718,
+    "family|white|white|30|ap": 0.7909039114289625,
+    "other_family|white|pooled|hit1": 0.7807228915662651,
+    "other_family|white|pooled|ap": 0.5352124594932054,
+    "other_family|white|raw|10|hit1": 0.8114457831325301,
+    "other_family|white|raw|10|ap": 0.5436795735940563,
+    "other_family|white|raw|30|hit1": 0.8168674698795181,
+    "other_family|white|raw|30|ap": 0.5511317099916989,
+    "other_family|white|white|10|hit1": 0.8289156626506025,
+    "other_family|white|white|10|ap": 0.5483818626848985,
+    "other_family|white|white|30|hit1": 0.8325301204819278,
+    "other_family|white|white|30|ap": 0.5614318672962674
+  },
+  "warm_top30_seconds": {
+    "family|raw|white": [
+      0.6298225289938273,
+      0.6300295039982302,
+      0.6297725540061947
+    ],
+    "family|raw|white_fp16": [
+      0.20490861500729807,
+      0.20471786501002498,
+      0.20474177900177892
+    ],
+    "family|raw|white128_fp16": [
+      0.19767841899010818,
+      0.1972312420111848,
+      0.19732641500013415
+    ],
+    "other_family|raw|white": [
+      0.6487972219911171,
+      0.6494909459870541,
+      0.6495091139950091
+    ],
+    "other_family|raw|white_fp16": [
+      0.20854218299791683,
+      0.20838367799296975,
+      0.20828042899665888
+    ],
+    "other_family|raw|white128_fp16": [
+      0.199044901994057,
+      0.1988912189990515,
+      0.19869711199135054
+    ]
+  },
+  "paired_top30": {
+    "family|raw|white minus raw|raw|hit1": [
+      0.006497341996455995,
+      0.0,
+      0.013585351447135264
+    ],
+    "family|raw|white minus raw|raw|ap": [
+      0.005154087981500036,
+      0.0026832026798478074,
+      0.007735175479661425
+    ],
+    "family|white|raw minus raw|raw|hit1": [
+      -0.0011813349084465446,
+      -0.0035440047253396337,
+      0.0011813349084465446
+    ],
+    "family|white|raw minus raw|raw|ap": [
+      -0.008716994655857891,
+      -0.01209671219108706,
+      -0.005480405901500433
+    ],
+    "family|white|white minus white|raw|hit1": [
+      0.00767867690490254,
+      0.0011813349084465446,
+      0.014176018901358535
+    ],
+    "family|white|white minus white|raw|ap": [
+      0.00701233080781554,
+      0.004717319757427086,
+      0.009519104843665617
+    ],
+    "family|white|white minus raw|white|hit1": [
+      0.0,
+      -0.0017720023626698169,
+      0.0017720023626698169
+    ],
+    "family|white|white minus raw|white|ap": [
+      -0.006858751829542384,
+      -0.010125703057375004,
+      -0.003692939149822749
+    ],
+    "family|white|white minus raw|raw|hit1": [
+      0.006497341996455995,
+      0.0,
+      0.013585351447135264
+    ],
+    "family|white|white minus raw|raw|ap": [
+      -0.0017046638480423494,
+      -0.00602402183572877,
+      0.002585028338553983
+    ],
+    "family|raw|white_fp16 minus raw|white|hit1": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "family|raw|white_fp16 minus raw|white|ap": [
+      -1.967613013094419e-06,
+      -5.213727009356116e-06,
+      0.0
+    ],
+    "family|raw|white128_fp16 minus raw|white|hit1": [
+      -0.008269344359125812,
+      -0.01831069108092144,
+      0.0011813349084465446
+    ],
+    "family|raw|white128_fp16 minus raw|white|ap": [
+      -0.012460121184456155,
+      -0.016215620033814205,
+      -0.008822172667842647
+    ],
+    "family|raw|white128_fp16 minus raw|white_fp16|hit1": [
+      -0.008269344359125812,
+      -0.01831069108092144,
+      0.0011813349084465446
+    ],
+    "family|raw|white128_fp16 minus raw|white_fp16|ap": [
+      -0.012458153571443063,
+      -0.016213482411532715,
+      -0.00882081167158354
+    ],
+    "other_family|raw|white minus raw|raw|hit1": [
+      0.01325301204819277,
+      0.004216867469879518,
+      0.022289156626506025
+    ],
+    "other_family|raw|white minus raw|raw|ap": [
+      0.006606420166954829,
+      0.0036871827949540967,
+      0.009567504289306895
+    ],
+    "other_family|white|raw minus raw|raw|hit1": [
+      -0.0030120481927710845,
+      -0.008433734939759036,
+      0.0024096385542168677
+    ],
+    "other_family|white|raw minus raw|raw|ap": [
+      -0.05863672424007538,
+      -0.06560728313860216,
+      -0.05181220467231952
+    ],
+    "other_family|white|white minus white|raw|hit1": [
+      0.01566265060240964,
+      0.006626506024096385,
+      0.02469879518072289
+    ],
+    "other_family|white|white minus white|raw|ap": [
+      0.010300157304568423,
+      0.007423580736456103,
+      0.013440997410742828
+    ],
+    "other_family|white|white minus raw|white|hit1": [
+      -0.0006024096385542169,
+      -0.005421686746987952,
+      0.0036144578313253013
+    ],
+    "other_family|white|white minus raw|white|ap": [
+      -0.054942987102461795,
+      -0.0621919763318232,
+      -0.04786672356629823
+    ],
+    "other_family|white|white minus raw|raw|hit1": [
+      0.012650602409638554,
+      0.0024096385542168677,
+      0.02289156626506024
+    ],
+    "other_family|white|white minus raw|raw|ap": [
+      -0.04833656693550697,
+      -0.056242502917007574,
+      -0.0404041055991136
+    ],
+    "other_family|raw|white_fp16 minus raw|white|hit1": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "other_family|raw|white_fp16 minus raw|white|ap": [
+      -3.6248443701785925e-06,
+      -9.586119141989563e-06,
+      -1.460269001020236e-07
+    ],
+    "other_family|raw|white128_fp16 minus raw|white|hit1": [
+      -0.03132530120481928,
+      -0.0427710843373494,
+      -0.019879518072289156
+    ],
+    "other_family|raw|white128_fp16 minus raw|white|ap": [
+      -0.01748243417507878,
+      -0.02170339308597203,
+      -0.013346216680610846
+    ],
+    "other_family|raw|white128_fp16 minus raw|white_fp16|hit1": [
+      -0.03132530120481928,
+      -0.0427710843373494,
+      -0.019879518072289156
+    ],
+    "other_family|raw|white128_fp16 minus raw|white_fp16|ap": [
+      -0.0174788093307086,
+      -0.02169785812531733,
+      -0.01334284619053483
+    ]
+  },
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990"
+}

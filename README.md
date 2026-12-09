@@ -22,6 +22,7 @@ where its numbers live, and which figures are authoritative when two exist.
 | Raw per-arm CSVs | `results/benchmarks/{v3,v2_150m,ism}/` — see the READMEs there |
 | ICLR submission and replies | [OpenReview](https://openreview.net/forum?id=1c3pKiIRXP) |
 | ICLR experiment code and outputs | [Analysis scripts](iclr_rebuttal/) and [results by comparison](results/iclr_rebuttal/README.md) |
+| Standalone ProtSent search versus MMseqs2 | [SCOPe and CATH accuracy, pooled versus residue whitening, GPU timing and cache size](results/benchmarks/standalone_mmseqs/README.md) |
 
 Reproduce a comparison without retraining anything:
 
