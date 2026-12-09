@@ -13,17 +13,17 @@ Set `HF_HOME=/storage/models/hf_home`. Most entry points also want BLAS thread c
 
 Several quantities measured more than once. Wrong one produced published false claim before.
 
-- **HMMER on SCOPe-40**: use `results/benchmarks/hmmer_maxsens.json`, **filters-off** run (eligible R@1 0.7525). Default-filter run weaker; quoting it produced claim that ProtSent beats profile search at top-1 — false at both scales.
-- **MMseqs2 on SCOPe-40**: use 2026-07-31 scoring in `results/benchmarks/scope40_bootstrap_ci_150m.json` (eligible 0.6556 / 0.7401 / 0.4098). `results/benchmarks/mmseqs_baseline.json` is earlier, different scoring — hit30 differs by 0.021. `results/benchmarks/mmseqs_baseline.json` still correct for other 22 tasks.
+- **SCOPe-40 alignments.** Use the strict per-query results in `results/iclr_rebuttal/phmmer/phmmer_filters_off_strict.npz` and `results/iclr_rebuttal/mmseqs_scope/mmseqs_strict.npz`. Both score only returned hits. For filters-off phmmer at E ≤ 10, every query had a non-self hit. For paired intervals against ProtSent-V2, use the ICLR alignment table in `results/RESULTS.md`. For additional phmmer contrasts, use the `strict` section of `results/iclr_rebuttal/phmmer/paired.json`.
+- **NeurIPS alignment reports.** The July SCOPe bootstrap tables padded missing hits with targets in dataset order. Preserve them as historical results. Use `results/benchmarks/mmseqs_baseline.json` for the other 22 tasks.
 - **SCOPe-40 retrieval**: report **eligible-query** figures (n=1,693 of 2,207). Unrestricted values exactly `eligible x 1693/2207` — query with no same-family protein in gallery cannot succeed at any k.
-- **Point estimate vs bootstrap mean**: CSVs hold point estimates, `scope40_bootstrap_ci*.json` files hold resample means. Differ in fourth decimal. Never mix within one table row.
+- **SCOPe point estimates.** Use the same run for every metric in a row. Bootstrap intervals and deltas must come from paired per-query scores.
 - **23-task suite vs 20-task tally**: three tasks (Antibiotic Resistance, Remote Homology, Temperature Stability) have undefined one-vs-rest AUC; published tallies cover remaining 20, those three reported separately. `ism_comparison.py` can score all 23 via Accuracy fallback, but shifts arms asymmetrically — see caveat in RUNS.md before using.
 
 ## Claims the evidence does not support
 
 - **No inferential claim from the 23-task aggregate.** Sign test resolves almost none of win/tie/loss records; only significant ones are ProtSent's *losses* under linear probe. Comparative adjectives over these tallies ("milder trade", "smaller cost") not supportable; `rebuttal/FINAL_rebuttal.md` states publicly no such claim drawn.
-- **ProtSent vs ESM-C / ISM-C is not controlled.** Crosses both model family and scale, and raw mean-pooled ESM-C weak at retrieval to begin with — below ESM-2 35M. Does not establish contrastive post-training beats structure distillation.
-- **Alignment leads at top-1**, both scales. Supportable retrieval claim is ranking depth and MAP.
+- **ProtSent vs ISM-C.** Compare ProtSent-ESMC-300M-V2 with ISM-C for a matched backbone and scale. Comparisons with ESM-2 ProtSent cross both. For the matched SCOPe-40 comparison, use the ESM-C 300M rows in `results/iclr_rebuttal/phmmer/paired.json` under `strict`.
+- **Pooled ProtSent-V2 on ESM-2.** Filters-off phmmer leads on family R@1 at 35M. The R@1 difference is unresolved at 150M. ProtSent-V2 leads on R@10 and MAP at both scales.
 
 ## Verifying anything
 

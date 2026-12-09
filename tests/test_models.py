@@ -339,3 +339,18 @@ def test_force_sdpa_backend_tolerates_a_model_without_parameters():
     model = _NoParams()
     force_sdpa_backend(model)
     assert model.transformer.attn_backend == "sdpa"
+
+
+def test_benchmark_loader_refuses_wrapped_training_export(tmp_path):
+    from safetensors.torch import save_file
+    from transformers import BertConfig, BertTokenizer
+
+    BertConfig(
+        vocab_size=6, hidden_size=8, num_hidden_layers=1,
+        num_attention_heads=2, intermediate_size=16,
+    ).save_pretrained(tmp_path)
+    vocab = {token: i for i, token in enumerate(("[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "A"))}
+    BertTokenizer(vocab=vocab).save_pretrained(tmp_path)
+    save_file({"_orig_mod.student.encoder.weight": torch.ones(1)}, tmp_path / "model.safetensors")
+    with pytest.raises(RuntimeError, match="wrapper-prefixed"):
+        load_model(str(tmp_path), device="cpu")

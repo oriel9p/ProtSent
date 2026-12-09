@@ -16,6 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from iclr_rebuttal.replay_inputs import read_inputs  # noqa: E402
 OUT = ROOT / "results/iclr_rebuttal/phmmer"
 
 
@@ -26,7 +27,7 @@ def main() -> int:
     from bootstrap_ci import per_query_metrics
     from hmmer_baseline import _digitize
 
-    meta = json.loads((ROOT / "results/iclr_rebuttal/embeddings/inputs.json").read_text())
+    meta = read_inputs()
     seqs, fam = meta["seqs"]["scope"], np.asarray(meta["labels"]["scope_family"])
     n = len(seqs)
     ab = Alphabet.amino()

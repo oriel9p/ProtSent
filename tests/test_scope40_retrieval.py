@@ -45,7 +45,9 @@ def test_evaluate_retrieval_returns_zero_without_family_matches() -> None:
 
     metrics = evaluate_retrieval(embeddings, labels, k_list=(1, 2))
 
-    assert metrics == {"Recall@1": 0.0, "Recall@2": 0.0}
+    assert metrics["Recall@1"] == metrics["Recall@2"] == metrics["MAP"] == 0.0
+    assert metrics["n_queries"] == 3
+    assert metrics["n_eligible_queries"] == 0
 
 
 def test_prepare_data_retrieval_uses_single_gallery_split(monkeypatch) -> None:

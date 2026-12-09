@@ -5,38 +5,41 @@ Wraps ProtBench/train_cath_tucker_head.py unchanged and adds two things it lacks
 per-query CATH correctness (for paired tests) and SCOPe-40 retrieval through the
 trained head. Gate arm: ESM-1b, published ProtTucker(ESM-1b) H 70 vs raw 57.
 
-Run from the ProtBench checkout (its embed cache and imports are relative):
-    cd /opt/hpc/ddofer/ProtBench && python /opt/hpc/ddofer/ProtSent-iclr/iclr_rebuttal/tucker_head.py --arm esm1b
+Run with a sibling ProtBench checkout or set PROTBENCH_DIR:
+    python iclr_rebuttal/tucker_head.py --arm esm1b
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 import torch
 
-sys.path.insert(0, "/opt/hpc/ddofer/ProtBench")
+ICLR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ICLR))
+from iclr_rebuttal.replay_inputs import MODEL_DIR, PROTBENCH, read_inputs  # noqa: E402
+from bootstrap_ci import per_query_metrics  # noqa: E402
+
+# The external trainer imports its own benchmark suite and sequence cache.
+sys.path.insert(0, str(PROTBENCH))
 import train_cath_tucker_head as tch  # noqa: E402
 from cath_levels import LEVELS, nearest_neighbour, score_levels  # noqa: E402
 
-ICLR = Path("/opt/hpc/ddofer/ProtSent-iclr")
 OUT = ICLR / "results/iclr_rebuttal/tucker"
 ARMS = {
     "esm1b": "facebook/esm1b_t33_650M_UR50S",
     "esm2_35m": "/storage/models/ESM2-35M",
     "esm2_150m": "Synthyra/ESM2-150M",
-    "protsent_35m": str(ICLR / "models/protsent_esm2_35m_v3/final"),
-    "protsent_150m": str(ICLR / "models/protsent_esm2_150m_v2/final"),
+    "protsent_35m": str(MODEL_DIR / "protsent_esm2_35m_v3/final"),
+    "protsent_150m": str(MODEL_DIR / "protsent_esm2_150m_v2/final"),
 }
 
 
 def scope_metrics(x: np.ndarray, fam: np.ndarray) -> dict:
-    sys.path.insert(1, str(ICLR))
-    from bootstrap_ci import per_query_metrics
-
     e = x / np.clip(np.linalg.norm(x, axis=1, keepdims=True), 1e-12, None)
     s = e @ e.T
     np.fill_diagonal(s, -np.inf)
@@ -49,8 +52,14 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=42)
     a = ap.parse_args()
     model = ARMS[a.arm]
+    os.chdir(PROTBENCH)  # ProtBench resolves its sequence embedding cache relative to cwd
+    meta = read_inputs()
     data = tch.load_splits_with_labels()
-    meta = json.loads((ICLR / "results/iclr_rebuttal/embeddings/inputs.json").read_text())
+    for split in ("lookup", "test"):
+        key = f"cath_{split}"
+        if (data[split]["seqs"] != meta["seqs"][key] or
+                any(list(data[split]["labels"][lv]) != meta["labels"][key][lv] for lv in LEVELS)):
+            raise ValueError(f"ProtBench CATH {split} differs from the archived rows or labels")
     scope_seqs, fam = meta["seqs"]["scope"], np.asarray(meta["labels"]["scope_family"])
 
     x = {k: tch.embed_split(model, data[k]["seqs"], 256, 1024) for k in ("train", "val", "lookup", "test")}

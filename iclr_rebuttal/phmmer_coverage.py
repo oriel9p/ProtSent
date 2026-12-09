@@ -14,6 +14,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from iclr_rebuttal.replay_inputs import read_inputs  # noqa: E402
 OUT = ROOT / "results/iclr_rebuttal/phmmer"
 
 
@@ -23,7 +24,7 @@ def main() -> int:
 
     from hmmer_baseline import _digitize
 
-    meta = json.loads((ROOT / "results/iclr_rebuttal/embeddings/inputs.json").read_text())
+    meta = read_inputs()
     seqs, fam = meta["seqs"]["scope"], np.asarray(meta["labels"]["scope_family"])
     n = len(seqs)
     dup = sum(c - 1 for c in Counter(seqs).values() if c > 1)
@@ -46,6 +47,7 @@ def main() -> int:
         res[f"E<={cut:g}"] = {"queries_with_hit": int(hit.sum()), "no_hit_frac_all": float(1 - hit.mean()),
                               "no_hit_frac_eligible": float(1 - hit[el].mean()),
                               "best_hit_same_family_frac": float(best_same_fam[hit].mean()) if hit.any() else None}
+    OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "coverage.json").write_text(json.dumps(res, indent=2))
     print(json.dumps(res, indent=2))
     return 0

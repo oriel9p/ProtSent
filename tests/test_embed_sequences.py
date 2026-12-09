@@ -7,10 +7,13 @@ Run:
 """
 
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier, BrokenBarrierError
 from unittest.mock import MagicMock
 
 import numpy as np
+import pytest
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -162,3 +165,86 @@ def test_sbert_path_respects_requested_max_length() -> None:
     _ = embed_sequences(model, True, ["ACDEFGHIKLMNPQRSTVWY"], "cpu", max_length=123)
 
     assert model.max_seq_length == 123
+
+
+def test_legacy_cache_reuses_only_complete_writes(tmp_path):
+    """A failed writer must leave the previous process's cache readable."""
+    shared = tmp_path / "embeddings.pth"
+    torch.save({"A": torch.ones(1)}, shared)
+    paths = []
+
+    class LegacyModel:
+        fail = True
+
+        def embed_dataset(self, sequences, save_path, **kwargs):
+            path = Path(save_path)
+            paths.append(path)
+            cached = torch.load(path, weights_only=True) if path.exists() else {}
+            if self.fail:
+                path.write_bytes(b"incomplete")
+                raise RuntimeError("interrupted save")
+            cached.update({s: torch.zeros(1) for s in sequences})
+            torch.save(cached, path)
+            return cached
+
+    model = LegacyModel()
+    with pytest.raises(RuntimeError, match="interrupted save"):
+        embed_sequences((None, model), False, ["B"], "cpu", embed_save_path=str(shared))
+    assert set(torch.load(shared, weights_only=True)) == {"A"}
+    model.fail = False
+    embed_sequences((None, model), False, ["B"], "cpu", embed_save_path=str(shared))
+    assert set(torch.load(shared, weights_only=True)) == {"A", "B"}
+    assert all(path != shared and not path.exists() for path in paths)
+
+
+def test_clear_cache_preserves_models_with_shared_name_prefix(tmp_path):
+    from protein_benchmark_suite import _clear_model_cache_dirs
+
+    names = ("model", "model_a12c3d4e5678", "model_large")
+    for name in names:
+        (tmp_path / name).mkdir()
+    assert _clear_model_cache_dirs(str(tmp_path), "model") == 2
+    assert (tmp_path / "model_large").is_dir()
+
+
+def test_legacy_cache_hit_preserves_file(tmp_path):
+    shared = tmp_path / "embeddings.pth"
+    torch.save({"AC": torch.ones(1)}, shared)
+
+    class LegacyModel:
+        def embed_dataset(self, sequences, save_path, save, **kwargs):
+            cached = torch.load(save_path, weights_only=True)
+            if save:
+                torch.save(cached, save_path)
+            return cached
+
+    before = shared.stat()
+    actual = embed_sequences((None, LegacyModel()), False, ["AC"], "cpu", embed_save_path=str(shared))
+    np.testing.assert_array_equal(actual, [[1.]])
+    after = shared.stat()
+    assert (before.st_ino, before.st_mtime_ns) == (after.st_ino, after.st_mtime_ns)
+
+
+def test_legacy_cache_concurrent_misses_keep_both_sequences(tmp_path):
+    shared = tmp_path / "embeddings.pth"
+    barrier = Barrier(2)
+
+    class LegacyModel:
+        def embed_dataset(self, sequences, save_path, save, **kwargs):
+            path = Path(save_path)
+            cached = torch.load(path, weights_only=True) if path.exists() else {}
+            try:
+                barrier.wait(timeout=0.5)
+            except BrokenBarrierError:
+                pass  # A worker holding the cache lock computes this miss alone.
+            cached.update({s: torch.ones(1) for s in sequences})
+            if save:
+                torch.save(cached, path)
+            return cached
+
+    def embed(seq):
+        return embed_sequences((None, LegacyModel()), False, [seq], "cpu", embed_save_path=str(shared))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(embed, ["AC", "DE"]))
+    assert set(torch.load(shared, weights_only=True)) == {"AC", "DE"}

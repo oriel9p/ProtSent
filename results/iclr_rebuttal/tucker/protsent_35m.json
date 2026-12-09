@@ -1,0 +1,27 @@
+{
+  "model": "/opt/hpc/ddofer/ProtSent-iclr/models/protsent_esm2_35m_v3/final",
+  "raw_val_h": 0.5947712418300654,
+  "best_val_h": 0.5751633986928104,
+  "cath_raw": {
+    "cath_c": 82.2,
+    "cath_a": 64.4,
+    "cath_t": 53.3,
+    "cath_h": 56.7
+  },
+  "scope_raw": {
+    "hit1": 0.6845835794447725,
+    "hit10": 0.9214412285883048,
+    "ap": 0.6447916353243246
+  },
+  "cath_tucker": {
+    "cath_c": 82.2,
+    "cath_a": 66.2,
+    "cath_t": 51.9,
+    "cath_h": 54.0
+  },
+  "scope_tucker": {
+    "hit1": 0.6520968694624926,
+    "hit10": 0.8901358535144713,
+    "ap": 0.5818632203816445
+  }
+}

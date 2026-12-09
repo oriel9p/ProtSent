@@ -10,15 +10,17 @@ one-vs-rest AUC are marked and excluded from published tallies.
 test resolves almost none of the win/tie/loss records, so comparative
 adjectives over them are not supportable.
 
-**ESM-C / ISM-C rows are not a controlled comparison.** They cross model
-family and scale at once, and raw mean-pooled ESM-C is weak at retrieval to
-begin with -- below ESM-2 35M. They do not establish anything about
-contrastive post-training versus structure distillation.
+The three 300M models share the ESM-C backbone. The 35M and 150M models use ESM-2.
+[Matched 300M comparison](benchmarks/ISM_COMPARISON.md#iclr-comparison-on-esm-c-300m)
 
 CATH / ProtTucker-EAT results are a separate protocol and live in
 `results/benchmarks/cath_eat/CATH_COMPARISON.md` and `CATH_LEVELS.md`.
 
 ## SCOPe-40 retrieval
+
+Embedding scores come from the benchmark suite. The ICLR alignment runs
+count only hits returned by each tool. Every eligible
+query contributes to the mean, including queries without a hit.
 
 | scale | model | R@1 | R@10 | R@30 | MAP |
 |---|---|---:|---:|---:|---:|
@@ -26,17 +28,48 @@ CATH / ProtTucker-EAT results are a separate protocol and live in
 | 150M | ProtSent-V1 | 0.6615 | 0.8943 | 0.9439 | 0.6431 |
 | 150M | ProtSent-V2 | 0.7431 | 0.9368 | 0.9681 | 0.7046 |
 | 150M | ProtSent-V2.5 | 0.7513 | 0.9445 | 0.9722 | 0.7227 |
-| 300M | ESM-C 300M (uncontrolled) | 0.3709 | 0.5794 | 0.6822 | 0.2212 |
-| 300M | ISM-C 300M (uncontrolled) | 0.4300 | 0.6592 | 0.7371 | 0.2733 |
+| 300M | ESM-C 300M | 0.3709 | 0.5794 | 0.6822 | 0.2212 |
+| 300M | ISM-C 300M | 0.4300 | 0.6592 | 0.7371 | 0.2733 |
+| 300M | ProtSent-ESMC-300M-V2 | 0.7974 | 0.9539 | 0.9787 | 0.7692 |
 | 35M | ESM-2 35M | 0.4991 | 0.7614 | 0.8340 | 0.4210 |
 | 35M | ProtSent-V1 | 0.5854 | 0.8511 | 0.9256 | 0.5509 |
 | 35M | ProtSent-V2 | 0.6852 | 0.9220 | 0.9634 | 0.6459 |
 | 35M | ProtSent-V2.5 | 0.6899 | 0.9244 | 0.9681 | 0.6521 |
 | 35M | ProtSent-V2.5-noGOR | 0.6923 | 0.9250 | 0.9663 | 0.6528 |
-| n/a | HMMER (phmmer, filters off) | 0.7525 | 0.8978 | 0.9232 | 0.6067 |
-| n/a | MMseqs2 (-s 7.5) | 0.6556 | 0.7401 | 0.7566 | 0.4098 |
+| n/a | HMMER (phmmer, filters off) | 0.7525 | 0.8978 | 0.9232 | 0.5998 |
+| n/a | MMseqs2 (-s 7.5) | 0.6562 | 0.7348 | 0.7354 | 0.4044 |
 
-## Paired bootstrap comparisons
+## ICLR paired alignment comparisons
+
+The ICLR runs rescored pooled ProtSent-V2 on the same eligible queries as each
+alignment method. Each delta is ProtSent-V2 minus alignment. The 95% intervals
+use 10,000 paired bootstrap samples. [Model scores and phmmer comparisons](iclr_rebuttal/phmmer/paired.json)
+and [MMseqs2 scores by query](iclr_rebuttal/mmseqs_scope/mmseqs_strict.npz).
+
+| scale | alignment | metric | ProtSent-V2 | alignment score | delta | 95% CI low | 95% CI high |
+|---|---|---|---:|---:|---:|---:|---:|
+| 35M | MMseqs2 (-s 7.5) | R@1 | 0.6846 | 0.6562 | 0.0284 | 0.0030 | 0.0538 |
+| 35M | MMseqs2 (-s 7.5) | R@10 | 0.9214 | 0.7348 | 0.1867 | 0.1654 | 0.2079 |
+| 35M | MMseqs2 (-s 7.5) | R@30 | 0.9634 | 0.7354 | 0.2280 | 0.2067 | 0.2493 |
+| 35M | MMseqs2 (-s 7.5) | MAP | 0.6448 | 0.4044 | 0.2404 | 0.2205 | 0.2600 |
+| 150M | MMseqs2 (-s 7.5) | R@1 | 0.7425 | 0.6562 | 0.0862 | 0.0614 | 0.1110 |
+| 150M | MMseqs2 (-s 7.5) | R@10 | 0.9374 | 0.7348 | 0.2026 | 0.1807 | 0.2245 |
+| 150M | MMseqs2 (-s 7.5) | R@30 | 0.9675 | 0.7354 | 0.2321 | 0.2109 | 0.2534 |
+| 150M | MMseqs2 (-s 7.5) | MAP | 0.7042 | 0.4044 | 0.2998 | 0.2797 | 0.3194 |
+| 35M | HMMER (phmmer, filters off) | R@1 | 0.6846 | 0.7525 | -0.0679 | -0.0916 | -0.0443 |
+| 35M | HMMER (phmmer, filters off) | R@10 | 0.9214 | 0.8978 | 0.0236 | 0.0083 | 0.0390 |
+| 35M | HMMER (phmmer, filters off) | R@30 | 0.9634 | 0.9232 | 0.0402 | 0.0266 | 0.0538 |
+| 35M | HMMER (phmmer, filters off) | MAP | 0.6448 | 0.5998 | 0.0450 | 0.0275 | 0.0624 |
+| 150M | HMMER (phmmer, filters off) | R@1 | 0.7425 | 0.7525 | -0.0100 | -0.0325 | 0.0124 |
+| 150M | HMMER (phmmer, filters off) | R@10 | 0.9374 | 0.8978 | 0.0396 | 0.0248 | 0.0543 |
+| 150M | HMMER (phmmer, filters off) | R@30 | 0.9675 | 0.9232 | 0.0443 | 0.0313 | 0.0573 |
+| 150M | HMMER (phmmer, filters off) | MAP | 0.7042 | 0.5998 | 0.1044 | 0.0875 | 0.1212 |
+
+## Historical paired bootstrap comparisons between embeddings
+
+The NeurIPS MMseqs2 intervals used rankings padded with unreturned targets and remain
+in the [35M](benchmarks/scope40_bootstrap_ci.json) and
+[150M](benchmarks/scope40_bootstrap_ci_150m.json) historical results.
 
 | comparison | metric | delta | ci_lo | ci_hi | excludes_zero | source |
 |---|---|---:|---:|---:|---:|---|
@@ -48,22 +81,10 @@ CATH / ProtTucker-EAT results are a separate protocol and live in
 | ProtSent-V2-35M - ESM-2-35M | hit10 | 0.1607 | 0.1412 | 0.1802 | True | scope40_bootstrap_ci.json |
 | ProtSent-V2-35M - ESM-2-35M | hit30 | 0.1282 | 0.1110 | 0.1459 | True | scope40_bootstrap_ci.json |
 | ProtSent-V2-35M - ESM-2-35M | ap | 0.2232 | 0.2082 | 0.2383 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ESM-2-35M | hit1 | 0.1565 | 0.1276 | 0.1855 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ESM-2-35M | hit10 | -0.0213 | -0.0484 | 0.0047 | False | scope40_bootstrap_ci.json |
-| MMseqs2 - ESM-2-35M | hit30 | -0.0786 | -0.1034 | -0.0538 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ESM-2-35M | ap | -0.0118 | -0.0345 | 0.0108 | False | scope40_bootstrap_ci.json |
 | ProtSent-V2-35M - ProtSent-V1-35M | hit1 | 0.0986 | 0.0762 | 0.1211 | True | scope40_bootstrap_ci.json |
 | ProtSent-V2-35M - ProtSent-V1-35M | hit10 | 0.0709 | 0.0555 | 0.0862 | True | scope40_bootstrap_ci.json |
 | ProtSent-V2-35M - ProtSent-V1-35M | hit30 | 0.0372 | 0.0260 | 0.0484 | True | scope40_bootstrap_ci.json |
 | ProtSent-V2-35M - ProtSent-V1-35M | ap | 0.0943 | 0.0814 | 0.1074 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V1-35M | hit1 | 0.0697 | 0.0413 | 0.0975 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V1-35M | hit10 | -0.1110 | -0.1341 | -0.0874 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V1-35M | hit30 | -0.1695 | -0.1914 | -0.1477 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V1-35M | ap | -0.1407 | -0.1619 | -0.1191 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V2-35M | hit1 | -0.0289 | -0.0544 | -0.0035 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V2-35M | hit10 | -0.1819 | -0.2026 | -0.1607 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V2-35M | hit30 | -0.2067 | -0.2274 | -0.1861 | True | scope40_bootstrap_ci.json |
-| MMseqs2 - ProtSent-V2-35M | ap | -0.2350 | -0.2545 | -0.2152 | True | scope40_bootstrap_ci.json |
 | ProtSent-V1-150M - ESM-2-150M | hit1 | 0.1087 | 0.0839 | 0.1335 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V1-150M - ESM-2-150M | hit10 | 0.1240 | 0.1045 | 0.1441 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V1-150M - ESM-2-150M | hit30 | 0.1028 | 0.0856 | 0.1205 | True | scope40_bootstrap_ci_150m.json |
@@ -72,22 +93,10 @@ CATH / ProtTucker-EAT results are a separate protocol and live in
 | ProtSent-V2-150M - ESM-2-150M | hit10 | 0.1672 | 0.1477 | 0.1867 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V2-150M - ESM-2-150M | hit30 | 0.1258 | 0.1093 | 0.1429 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V2-150M - ESM-2-150M | ap | 0.2806 | 0.2644 | 0.2967 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ESM-2-150M | hit1 | 0.1028 | 0.0744 | 0.1305 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ESM-2-150M | hit10 | -0.0301 | -0.0555 | -0.0047 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ESM-2-150M | hit30 | -0.0851 | -0.1093 | -0.0602 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ESM-2-150M | ap | -0.0138 | -0.0352 | 0.0079 | False | scope40_bootstrap_ci_150m.json |
 | ProtSent-V2-150M - ProtSent-V1-150M | hit1 | 0.0809 | 0.0602 | 0.1022 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V2-150M - ProtSent-V1-150M | hit10 | 0.0431 | 0.0301 | 0.0561 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V2-150M - ProtSent-V1-150M | hit30 | 0.0230 | 0.0124 | 0.0337 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V2-150M - ProtSent-V1-150M | ap | 0.0607 | 0.0477 | 0.0735 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V1-150M | hit1 | -0.0059 | -0.0319 | 0.0207 | False | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V1-150M | hit10 | -0.1542 | -0.1766 | -0.1317 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V1-150M | hit30 | -0.1878 | -0.2091 | -0.1666 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V1-150M | ap | -0.2337 | -0.2540 | -0.2129 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V2-150M | hit1 | -0.0868 | -0.1116 | -0.0620 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V2-150M | hit10 | -0.1973 | -0.2191 | -0.1754 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V2-150M | hit30 | -0.2109 | -0.2321 | -0.1902 | True | scope40_bootstrap_ci_150m.json |
-| MMseqs2 - ProtSent-V2-150M | ap | -0.2944 | -0.3138 | -0.2745 | True | scope40_bootstrap_ci_150m.json |
 | ProtSent-V1-150M - ESM-2-150M | hit1 | 0.1087 | 0.0839 | 0.1335 | True | scope40_bootstrap_ci_150m_v2.json |
 | ProtSent-V1-150M - ESM-2-150M | hit10 | 0.1240 | 0.1045 | 0.1441 | True | scope40_bootstrap_ci_150m_v2.json |
 | ProtSent-V1-150M - ESM-2-150M | hit30 | 0.1028 | 0.0856 | 0.1205 | True | scope40_bootstrap_ci_150m_v2.json |
@@ -235,57 +244,57 @@ CATH / ProtTucker-EAT results are a separate protocol and live in
 
 ## 300M, knn probe
 
-| task | metric | ESM-C 300M (uncontrolled) | ISM-C 300M (uncontrolled) |
-|---|---|---:|---:|
-| AAV Fitness (FLIP) | Spearman | 0.4921 | 0.4835 |
-| Antibiotic Resistance | Accuracy | 0.9628 | 0.9420 |
-| Binary Subcellular Localization | AUC | 0.8813 | 0.8660 |
-| Cloning Classification | Spearman | 0.3272 | 0.5071 |
-| EC Classification | F1_Macro | 0.6404 | 0.5274 |
-| Enzyme Catalytic Efficiency | Spearman | 0.6957 | 0.6908 |
-| Fluorescence (TAPE) | Spearman | 0.3706 | 0.5436 |
-| Material Production | AUC | 0.7266 | 0.8087 |
-| Metal Ion Binding | AUC | 0.7369 | 0.6947 |
-| Molecular Function (GO) | F1_Macro | 0.5164 | 0.4378 |
-| Neuropeptide Precursor Prediction (ProFET/NeuroPID) | AUC | 0.9781 | 0.9673 |
-| Optimal pH | Spearman | 0.5113 | 0.4525 |
-| Peptide-HLA Binding | AUC | 0.7220 | 0.7457 |
-| Remote Homology (Fold) | Accuracy | 0.3545 | 0.4026 |
-| SCOPe-40 Structural Retrieval | eligible_MAP | 0.2212 | 0.2733 |
-| Signal Peptide Prediction (SignalP/ProteinBERT) | AUC | 0.9749 | 0.9679 |
-| Solubility (DeepSol) | AUC | 0.5944 | 0.6852 |
-| Stability (Biomap) | Spearman | 0.6935 | 0.5794 |
-| Subcellular Localisation | AUC | 0.7862 | 0.7756 |
-| Temperature Stability | Accuracy | 0.9257 | 0.8394 |
-| Thermostability (FLIP) | Spearman | 0.4497 | 0.4447 |
-| Variant Effect (GB1) | Spearman | 0.7989 | 0.7199 |
-| beta-lactamase-PEER | Spearman | 0.8239 | 0.8351 |
+| task | metric | ESM-C 300M | ISM-C 300M | ProtSent-ESMC-300M-V2 |
+|---|---|---:|---:|---:|
+| AAV Fitness (FLIP) | Spearman | 0.4921 | 0.4835 | 0.4753 |
+| Antibiotic Resistance | Accuracy | 0.9628 | 0.9420 | 0.9747 |
+| Binary Subcellular Localization | AUC | 0.8813 | 0.8660 | 0.8873 |
+| Cloning Classification | Spearman | 0.3272 | 0.5071 | 0.3695 |
+| EC Classification | F1_Macro | 0.6404 | 0.5274 | 0.6470 |
+| Enzyme Catalytic Efficiency | Spearman | 0.6957 | 0.6908 | 0.6827 |
+| Fluorescence (TAPE) | Spearman | 0.3706 | 0.5436 | 0.4488 |
+| Material Production | AUC | 0.7266 | 0.8087 | 0.7684 |
+| Metal Ion Binding | AUC | 0.7369 | 0.6947 | 0.8295 |
+| Molecular Function (GO) | F1_Macro | 0.5164 | 0.4378 | 0.5285 |
+| Neuropeptide Precursor Prediction (ProFET/NeuroPID) | AUC | 0.9781 | 0.9673 | 0.9699 |
+| Optimal pH | Spearman | 0.5113 | 0.4525 | 0.6132 |
+| Peptide-HLA Binding | AUC | 0.7220 | 0.7457 | 0.7947 |
+| Remote Homology (Fold) | Accuracy | 0.3545 | 0.4026 | 0.6810 |
+| SCOPe-40 Structural Retrieval | eligible_MAP | 0.2212 | 0.2733 | 0.7692 |
+| Signal Peptide Prediction (SignalP/ProteinBERT) | AUC | 0.9749 | 0.9679 | 0.9820 |
+| Solubility (DeepSol) | AUC | 0.5944 | 0.6852 | 0.5314 |
+| Stability (Biomap) | Spearman | 0.6935 | 0.5794 | 0.5128 |
+| Subcellular Localisation | AUC | 0.7862 | 0.7756 | 0.8380 |
+| Temperature Stability | Accuracy | 0.9257 | 0.8394 | 0.8574 |
+| Thermostability (FLIP) | Spearman | 0.4497 | 0.4447 | 0.4641 |
+| Variant Effect (GB1) | Spearman | 0.7989 | 0.7199 | 0.8149 |
+| beta-lactamase-PEER | Spearman | 0.8239 | 0.8351 | 0.7697 |
 
 ## 300M, linear probe
 
-| task | metric | ESM-C 300M (uncontrolled) | ISM-C 300M (uncontrolled) |
-|---|---|---:|---:|
-| AAV Fitness (FLIP) | Spearman | 0.6058 | 0.5814 |
-| Antibiotic Resistance | Accuracy | 0.9814 | 0.9658 |
-| Binary Subcellular Localization | AUC | 0.9519 | 0.9394 |
-| Cloning Classification | Spearman | 0.5129 | 0.5736 |
-| EC Classification | F1_Macro | 0.6404 | 0.5274 |
-| Enzyme Catalytic Efficiency | Spearman | 0.6073 | 0.5845 |
-| Fluorescence (TAPE) | Spearman | 0.6155 | 0.6585 |
-| Material Production | AUC | 0.8454 | 0.8771 |
-| Metal Ion Binding | AUC | 0.7882 | 0.7662 |
-| Molecular Function (GO) | F1_Macro | 0.5164 | 0.4378 |
-| Neuropeptide Precursor Prediction (ProFET/NeuroPID) | AUC | 0.9915 | 0.9837 |
-| Optimal pH | Spearman | 0.5238 | 0.5079 |
-| Peptide-HLA Binding | AUC | 0.8659 | 0.8946 |
-| Remote Homology (Fold) | Accuracy | 0.6995 | 0.6705 |
-| SCOPe-40 Structural Retrieval | eligible_MAP | 0.2212 | 0.2733 |
-| Signal Peptide Prediction (SignalP/ProteinBERT) | AUC | 0.9942 | 0.9957 |
-| Solubility (DeepSol) | AUC | 0.7538 | 0.8222 |
-| Stability (Biomap) | Spearman | 0.7550 | 0.7003 |
-| Subcellular Localisation | AUC | 0.9231 | 0.9185 |
-| Temperature Stability | Accuracy | 0.9562 | 0.9333 |
-| Thermostability (FLIP) | Spearman | 0.5498 | 0.5517 |
-| Variant Effect (GB1) | Spearman | 0.8165 | 0.8412 |
-| beta-lactamase-PEER | Spearman | 0.8324 | 0.8082 |
+| task | metric | ESM-C 300M | ISM-C 300M | ProtSent-ESMC-300M-V2 |
+|---|---|---:|---:|---:|
+| AAV Fitness (FLIP) | Spearman | 0.6058 | 0.5814 | 0.4498 |
+| Antibiotic Resistance | Accuracy | 0.9814 | 0.9658 | 0.9814 |
+| Binary Subcellular Localization | AUC | 0.9519 | 0.9394 | 0.9058 |
+| Cloning Classification | Spearman | 0.5129 | 0.5736 | 0.4463 |
+| EC Classification | F1_Macro | 0.6404 | 0.5274 | 0.6470 |
+| Enzyme Catalytic Efficiency | Spearman | 0.6073 | 0.5845 | 0.5947 |
+| Fluorescence (TAPE) | Spearman | 0.6155 | 0.6585 | 0.6393 |
+| Material Production | AUC | 0.8454 | 0.8771 | 0.8338 |
+| Metal Ion Binding | AUC | 0.7882 | 0.7662 | 0.7608 |
+| Molecular Function (GO) | F1_Macro | 0.5164 | 0.4378 | 0.5285 |
+| Neuropeptide Precursor Prediction (ProFET/NeuroPID) | AUC | 0.9915 | 0.9837 | 0.9725 |
+| Optimal pH | Spearman | 0.5238 | 0.5079 | 0.5246 |
+| Peptide-HLA Binding | AUC | 0.8659 | 0.8946 | 0.8768 |
+| Remote Homology (Fold) | Accuracy | 0.6995 | 0.6705 | 0.7534 |
+| SCOPe-40 Structural Retrieval | eligible_MAP | 0.2212 | 0.2733 | 0.7692 |
+| Signal Peptide Prediction (SignalP/ProteinBERT) | AUC | 0.9942 | 0.9957 | 0.9935 |
+| Solubility (DeepSol) | AUC | 0.7538 | 0.8222 | 0.6981 |
+| Stability (Biomap) | Spearman | 0.7550 | 0.7003 | 0.4591 |
+| Subcellular Localisation | AUC | 0.9231 | 0.9185 | 0.8978 |
+| Temperature Stability | Accuracy | 0.9562 | 0.9333 | 0.9198 |
+| Thermostability (FLIP) | Spearman | 0.5498 | 0.5517 | 0.5366 |
+| Variant Effect (GB1) | Spearman | 0.8165 | 0.8412 | 0.8396 |
+| beta-lactamase-PEER | Spearman | 0.8324 | 0.8082 | 0.6816 |
 

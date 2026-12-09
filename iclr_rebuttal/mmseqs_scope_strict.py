@@ -7,6 +7,7 @@ order, which scored them as hits for queries with short hit lists.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -15,8 +16,10 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from iclr_rebuttal.replay_inputs import read_inputs  # noqa: E402
 OUT = ROOT / "results/iclr_rebuttal/mmseqs_scope"
-MMSEQS = "/storage/users/ddofer/software/mmseqs/bin/mmseqs"
+MMSEQS = os.environ.get("MMSEQS") or shutil.which("mmseqs") or "/storage/users/ddofer/software/mmseqs/bin/mmseqs"
 
 
 def strict_metrics(hits: dict[int, list[int]], fam: np.ndarray) -> dict[str, np.ndarray]:
@@ -39,7 +42,7 @@ def strict_metrics(hits: dict[int, list[int]], fam: np.ndarray) -> dict[str, np.
 
 
 def main() -> int:
-    meta = json.loads((ROOT / "results/iclr_rebuttal/embeddings/inputs.json").read_text())
+    meta = read_inputs()
     seqs, fam = meta["seqs"]["scope"], np.asarray(meta["labels"]["scope_family"])
     OUT.mkdir(parents=True, exist_ok=True)
     fa, tsv, tmp = OUT / "scope.fasta", OUT / "hits.tsv", OUT / "tmp"

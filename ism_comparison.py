@@ -16,7 +16,7 @@ This builds two tables from already-computed results, running nothing:
      35M -- so they are context, not a controlled comparison. No claim of the
      form "contrastive training beats structure distillation" follows from them
      alone: raw mean-pooled ESM-C is simply weak at retrieval, below even ESM-2
-     35M. Separating the two needs ProtSent post-training on an ESM-C backbone.
+     35M. The ICLR SCOPe-40 comparison includes ProtSent on ESM-C 300M.
 
 Deliberately not folded into build_comparison.py: that script is hard-wired to
 the 35M directory tree, a fixed three-arm EMBED_ARMS, and named
@@ -24,9 +24,7 @@ delta_v{1,2}_minus_esm2 fields. Generalising it for a differently-shaped
 question would cost more than a separate reader, and would risk the numbers
 already published from it.
 
-HMMER is read from hmmer_maxsens.json, the FILTERS-OFF run (eligible R@1
-0.7525). The default-filter run is weaker and quoting it once produced a
-published false claim that we beat profile search at top-1. We do not.
+SCOPe-40 alignment scores come from the strict ICLR runs on eligible queries.
 
     uv run --no-sync python ism_comparison.py
     uv run --no-sync python ism_comparison.py --selfcheck
@@ -42,6 +40,7 @@ import json
 from pathlib import Path
 
 from build_comparison import _num, load_arm, load_mmseqs
+from build_results_table import ICLR, MMSEQS, STRICT_ALIGNMENTS, strict_alignment_scores
 
 ROOT = Path(__file__).resolve().parent
 BENCH = ROOT / "results" / "benchmarks"
@@ -50,13 +49,14 @@ BENCH = ROOT / "results" / "benchmarks"
 ARMS = [
     ("ism", "esmc_300m", "ESM-C 300M"),
     ("ism", "ismc_300m", "ISM-C 300M"),
+    ("ism", "protsent_esmc_300m_v2", "ProtSent-ESMC-300M-V2"),
     ("v2_150m", "esm2_150m", "ESM-2 150M"),
     ("v2_150m", "protsent_v1_150m", "ProtSent-V1 150M"),
     ("v2_150m", "protsent_v2_150m", "ProtSent-V2 150M"),
     ("v3", "esm2_35m", "ESM-2 35M"),
     ("v3", "protsent_v3", "ProtSent-V2 35M"),
 ]
-# The controlled pair: everything else in the table is context.
+# Matched control for structure distillation across the 23-task suite.
 CONTROL, TREATMENT = "esmc_300m", "ismc_300m"
 PROBES = ["knn", "linear"]
 TIE_TOL = 0.005
@@ -104,36 +104,12 @@ def collect(probe: str) -> dict:
     return {tag: load_arm(BENCH / sub, tag, probe) for sub, tag, _ in ARMS}
 
 
-def _mmseqs_scope_later(metric: str = "hit10"):
-    """MMseqs2's SCOPe-40 figure from the later of the two scorings, or None."""
-    p = BENCH / "scope40_bootstrap_ci_150m.json"
-    if not p.exists():
-        return None
-    m = json.loads(p.read_text()).get("marginal", {}).get("MMseqs2")
-    return _num(m[metric]["mean"]) if m and metric in m else None
-
-
 def scope_rows() -> list:
     """SCOPe-40 retrieval, all methods. Retrieval ignores the probe flag."""
     rows = []
-    # MMseqs2 on SCOPe-40 was scored twice, by two implementations that disagree:
-    # mmseqs_baseline.json (2026-07-29) gives eligible 0.6556/0.7348/0.7354/0.4041,
-    # bootstrap_ci.py's own hit-table scoring (2026-07-31) gives
-    # 0.6556/0.7401/0.7566/0.4098. hit30 differs by 0.021, so this is a genuine
-    # rescoring, not rounding. Use the LATER one -- it is also the row already
-    # published in FINAL_rebuttal.md, so quoting the other would put two numbers
-    # for one method in front of the same reviewer.
-    mm_ci = BENCH / "scope40_bootstrap_ci_150m.json"
-    if mm_ci.exists():
-        m = json.loads(mm_ci.read_text())["marginal"].get("MMseqs2")
-        if m:
-            rows.append(
-                ("MMseqs2 (-s 7.5)", [_num(m[k]["mean"]) for k in ("hit1", "hit10", "ap")])
-            )
-    hp = BENCH / "hmmer_maxsens.json"
-    if hp.exists():
-        e = json.loads(hp.read_text())["eligible"]
-        rows.append(("HMMER (phmmer, filters off)", [_num(e.get(k)) for k in ("hit1", "hit10", "ap")]))
+    for label, path in STRICT_ALIGNMENTS.items():
+        scores = strict_alignment_scores(path)
+        rows.append((label, [scores[key] for key in ("hit1", "hit10", "ap")]))
 
     arms = collect("knn")
     for _, tag, label in ARMS:
@@ -141,6 +117,15 @@ def scope_rows() -> list:
         if r is not None:
             rows.append((label, [_num(r.get(k)) for k, _ in SCOPE_METRICS]))
     return rows
+
+
+def matched_scope_rows() -> list:
+    """ICLR pooled embedding scores for the three ESM-C 300M methods."""
+    strict = json.loads((ICLR / "phmmer" / "paired.json").read_text())["strict"]
+    models = [("esmc_300m", "ESM-C 300M"), ("ismc_300m", "ISM-C 300M"),
+              ("protsent_esmc_300m", "ProtSent-ESMC-300M-V2")]
+    return [(label, [strict[tag]["model"][k] for k in ("hit1", "hit10", "ap")])
+            for tag, label in models]
 
 
 def distillation_delta(probe: str) -> list:
@@ -192,9 +177,7 @@ def cross_model(probe: str) -> list:
         mm_row = mmseqs.get(task)
         vals["MMseqs2"] = _metric_value(mm_row, metric)[0] if mm_row else None
         if task == SCOPE_TASK:
-            # Same two-implementation disagreement as in scope_rows(); take the
-            # later scoring here too, or one table says 0.740 and the other 0.735.
-            vals["MMseqs2"] = _mmseqs_scope_later() or vals["MMseqs2"]
+            vals["MMseqs2"] = strict_alignment_scores(STRICT_ALIGNMENTS[MMSEQS])["hit10"]
         out.append({"task": task, "metric": used.pop(), "values": vals})
     return out
 
@@ -263,11 +246,8 @@ def render(report: dict) -> str:
         "is vanilla ESM-C-300M: same architecture, parameter count, tokenizer and",
         "code path, so that pairing isolates the distillation and nothing else.",
         "",
-        "The ProtSent and ESM-2 rows differ from the ESM-C rows in BOTH family and",
-        "scale. They are context, not a controlled comparison, and no claim of the",
-        'form "contrastive training beats structure distillation" follows from them',
-        "alone -- raw mean-pooled ESM-C is simply weak at retrieval, below even",
-        "ESM-2 35M. Separating the two needs ProtSent post-training on ESM-C.",
+        "The task tables include all three ESM-C 300M models. The ICLR SCOPe-40 replay",
+        "reports the same-backbone comparison separately below.",
         "",
         "Three of the 20 rows below (EC, GO, SCOPe-40) are probe-invariant by",
         "construction: multilabel and retrieval tasks use a built-in evaluator and",
@@ -276,12 +256,21 @@ def render(report: dict) -> str:
         "## SCOPe-40 structural retrieval",
         "",
         "Test split, self excluded, restricted to the 1,693 of 2,207 queries with a",
-        "non-self same-family protein in the gallery.",
+        "non-self same-family protein in the gallery. This table uses the suite's",
+        "embedding scores. The ICLR alignment scores count",
+        "only hits returned by MMseqs2 and filters-off phmmer.",
         "",
         "| method | R@1 | R@10 | MAP |",
         "|---|---|---|---|",
     ]
     for label, vals in report["scope40"]:
+        L.append(f"| {label} | " + " | ".join(_f(v) for v in vals) + " |")
+
+    L += ["", "### ICLR comparison on ESM-C 300M", "",
+          "The three pooled embedding methods use the same backbone and eligible SCOPe-40 queries.",
+          "The table gives point estimates from the [ICLR run](../iclr_rebuttal/phmmer/paired.json).", "",
+          "| method | R@1 | R@10 | MAP |", "|---|---:|---:|---:|"]
+    for label, vals in report["iclr_scope40_esmc_300m"]:
         L.append(f"| {label} | " + " | ".join(_f(v) for v in vals) + " |")
 
     for probe in PROBES:
@@ -356,6 +345,7 @@ def render(report: dict) -> str:
 def build() -> dict:
     return {
         "scope40": scope_rows(),
+        "iclr_scope40_esmc_300m": matched_scope_rows(),
         "distillation": {p: distillation_delta(p) for p in PROBES},
         "tally": {p: tally(distillation_delta(p)) for p in PROBES},
         "cross_model": {p: cross_model(p) for p in PROBES},

@@ -1,0 +1,23 @@
+{
+  "exact_duplicate_sequences": 0,
+  "n_queries": 2207,
+  "n_eligible": 1693,
+  "E<=10": {
+    "queries_with_hit": 2207,
+    "no_hit_frac_all": 0.0,
+    "no_hit_frac_eligible": 0.0,
+    "best_hit_same_family_frac": 0.577254191209787
+  },
+  "E<=0.001": {
+    "queries_with_hit": 1407,
+    "no_hit_frac_all": 0.3624830086089714,
+    "no_hit_frac_eligible": 0.2285883047844064,
+    "best_hit_same_family_frac": 0.7953091684434968
+  },
+  "E<=1e-05": {
+    "queries_with_hit": 1218,
+    "no_hit_frac_all": 0.44811961939284095,
+    "no_hit_frac_eligible": 0.325457767277023,
+    "best_hit_same_family_frac": 0.8045977011494253
+  }
+}

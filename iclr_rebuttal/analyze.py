@@ -12,6 +12,7 @@ Gates: raw rows must reproduce the paper (Table 1 ARI, Table 2 SCOPe, Table 4 CA
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -20,7 +21,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-sys.path.append("/opt/hpc/ddofer/ProtBench")
+from iclr_rebuttal.replay_inputs import PROTBENCH, pfam_exclusions, read_inputs  # noqa: E402
+sys.path.append(str(PROTBENCH))
 from bootstrap_ci import boot_ci, per_query_metrics  # noqa: E402
 from cath_levels import LEVELS, nearest_neighbour, score_levels  # noqa: E402
 from cath_stratify import answerable_mask  # noqa: E402
@@ -106,19 +108,26 @@ def paired(a: np.ndarray, b: np.ndarray) -> dict:
 
 
 def main() -> int:
-    meta = json.loads((EMB / "inputs.json").read_text())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--arms", nargs="+", default=[
+        "esm2_150m", "protsent_150m", "protsent_35m", "esm2_35m",
+        "esmc_300m", "protsent_esmc_300m", "esm2_650m"],
+        help="Arms to analyze; defaults to the seven complete archived arms.")
+    parser.add_argument("--out-dir", type=Path, default=OUT)
+    args = parser.parse_args()
+    meta = read_inputs()
     lab = meta["labels"]
     fam = np.asarray(lab["scope_family"])
     qlab, llab = lab["cath_test"], lab["cath_lookup"]
-    arms = [p.name for p in EMB.iterdir() if p.is_dir()
-            and all((p / f"{s}.npy").exists() for s in meta["seqs"])]
+    arms = args.arms
     print("arms:", arms)
     load = {a: {s: np.load(EMB / a / f"{s}.npy") for s in meta["seqs"]} for a in arms}
 
     res, perq = {"scope": {}, "cath": {}, "geometry": {}, "exclusive": {}, "gates": {}}, {}
+    exclusions = pfam_exclusions()
     for a in arms:
         X = load[a]
-        keep = np.setdiff1d(np.arange(len(X["pfam_fit"])), json.loads((EMB / "pfam_fit_exclude.json").read_text())["idx"])
+        keep = np.setdiff1d(np.arange(len(X["pfam_fit"])), exclusions)
         fits = {"pfam": X["pfam_fit"][keep], "cathlookup": X["cath_lookup"], "transductive": X["scope"]}
         variants = {"raw": lambda x: x}
         for fname, F in fits.items():
@@ -184,10 +193,10 @@ def main() -> int:
                 el = A["eligible"]
                 res["paired_excl"][f"{level}: {n}[raw] - {b}[{bv}]"] = {k: paired(A[k][el], B[k][el]) for k in ("hit1", "hit10", "ap")}
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "analysis.json").write_text(json.dumps(res, indent=2, default=float))
-    np.savez_compressed(OUT / "per_query.npz", **{"|".join(k) + "|" + m: v for k, d in perq.items() for m, v in d.items()})
-    print("wrote", OUT / "analysis.json")
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    (args.out_dir / "analysis.json").write_text(json.dumps(res, indent=2, default=float))
+    np.savez_compressed(args.out_dir / "per_query.npz", **{"|".join(k) + "|" + m: v for k, d in perq.items() for m, v in d.items()})
+    print("wrote", args.out_dir / "analysis.json")
     try:
         import mlflow
 
@@ -196,7 +205,7 @@ def main() -> int:
             mlflow.log_params({"arms": ",".join(arms), "whiten_eps": 1e-5, "topk": TOPK, "pfam_fit_n": 50000})
             mlflow.log_metrics({f"scope_{k.replace('|', '_').replace('@', '_at_')}_{m}": v
                                 for k, d in res["scope"].items() for m, v in d.items()})
-            mlflow.log_artifact(str(OUT / "analysis.json"))
+            mlflow.log_artifact(str(args.out_dir / "analysis.json"))
     except Exception as e:  # logging must not lose the result
         print("mlflow logging failed:", e)
     return 0

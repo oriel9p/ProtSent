@@ -14,6 +14,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from iclr_rebuttal.replay_inputs import read_inputs  # noqa: E402
 from bootstrap_ci import boot_ci, per_query_metrics  # noqa: E402
 
 EMB = ROOT / "results/iclr_rebuttal/embeddings"
@@ -23,7 +24,7 @@ K = ("hit1", "hit10", "hit30", "ap")
 
 
 def main() -> int:
-    meta = json.loads((EMB / "inputs.json").read_text())
+    meta = read_inputs()
     fam = np.asarray(meta["labels"]["scope_family"])
     n = len(fam)
     res = {}
@@ -35,8 +36,6 @@ def main() -> int:
         out = {"phmmer": {k: float(ph[k][el].mean()) for k in K}}
         for a in ARMS:
             f = EMB / a / "scope.npy"
-            if not f.exists():
-                continue
             x = np.load(f)
             e = x / np.clip(np.linalg.norm(x, axis=1, keepdims=True), 1e-12, None)
             s = e @ e.T

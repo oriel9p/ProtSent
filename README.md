@@ -2,9 +2,9 @@
 
 [![arXiv](https://img.shields.io/badge/arXiv-2605.06830-b31b1b.svg)](https://arxiv.org/abs/2605.06830)
 
-Code for ["ProtSent: Protein Sentence Transformers"](https://arxiv.org/abs/2605.06830).
+The [ICLR 2027 submission and author responses](https://openreview.net/forum?id=1c3pKiIRXP) describe the three-backbone study. The [rebuttal results](results/iclr_rebuttal/README.md) include the held-out whitening comparison and alignment scores. The root [ProtSent.pdf](ProtSent.pdf) and [NeurIPS rebuttal](rebuttal/FINAL_rebuttal.md) are earlier versions.
 
-ProtSent applies contrastive fine-tuning (SentenceTransformers + MNRL) to ESM-2 protein language models, producing fixed-length embeddings where biological similarity maps to embedding proximity. Training uses five complementary data sources: Pfam families, structurally derived hard negatives, AlphaFold DB structural pairs, StringDB interactions, and deep mutational scanning fitness data.
+ProtSent trains protein language models to place related sequences near one another. The ICLR ESM-2 models use Pfam families, AlphaFold DB structural clusters and STRING interactions. The ESM-C model also uses deep mutational scanning data. [Training runs and checkpoints](RUNS.md)
 
 **Models:** [ProtSent-ESM2-35M](https://huggingface.co/oriel9p/protsent-esm2-35M) | [ProtSent-ESM2-150M](https://huggingface.co/oriel9p/protsent-esm2-150M) | [ProtSent-V2-35M](https://huggingface.co/GrimSqueaker/ProtSent-V2-35M) | [ProtSent-V2-150M](https://huggingface.co/GrimSqueaker/ProtSent-V2-150M)
 
@@ -20,7 +20,8 @@ where its numbers live, and which figures are authoritative when two exist.
 | Per-task numbers for every arm, both probes | [results/benchmarks/ISM_COMPARISON.md](results/benchmarks/ISM_COMPARISON.md) |
 | SCOPe-40 retrieval with confidence intervals | `results/benchmarks/scope40_bootstrap_ci*.json` |
 | Raw per-arm CSVs | `results/benchmarks/{v3,v2_150m,ism}/` — see the READMEs there |
-| What was said to reviewers | [rebuttal/FINAL_rebuttal.md](rebuttal/FINAL_rebuttal.md) |
+| ICLR submission and replies | [OpenReview](https://openreview.net/forum?id=1c3pKiIRXP) |
+| ICLR experiment code and outputs | [Analysis scripts](iclr_rebuttal/) and [results by comparison](results/iclr_rebuttal/README.md) |
 
 Reproduce a comparison without retraining anything:
 
@@ -81,7 +82,7 @@ CUDA_VISIBLE_DEVICES=0 python protein_pipeline.py train \
   --fast --no_resume --run_name smoke_test
 ```
 
-Full multi-dataset training (reproduces paper):
+Original multi-dataset training example (V1):
 
 ```bash
 python protein_pipeline.py train \
@@ -122,8 +123,8 @@ python protein_benchmark_suite.py -m facebook/esm2_t12_35M_UR50D
 # Full suite (all tasks)
 python protein_benchmark_suite.py -m models/protsent_35m/final --no-fast
 
-# KNN probe (as used in paper)
-python protein_benchmark_suite.py -m models/protsent_35m/final --probe_type knn --no-fast
+# KNN probe on the test split
+python protein_benchmark_suite.py -m models/protsent_35m/final --probe_type knn --eval_split test --no-fast
 
 # SCOPe-40 retrieval (opt-in)
 python protein_benchmark_suite.py -m models/protsent_35m/final -t scope40_retrieval

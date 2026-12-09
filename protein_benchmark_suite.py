@@ -86,13 +86,14 @@ import hashlib
 import inspect
 import logging
 import os
+import re
 import shutil
 import sys
 import tempfile
 import traceback
 import warnings
 from collections import Counter
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -101,6 +102,7 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
+from filelock import FileLock
 
 BENCHMARK_SEED = 42
 DEFAULT_EMBED_MAX_LENGTH = 1024
@@ -148,6 +150,7 @@ from benchmark_utils import (
 )
 from model_utils import (
     apply_esmplusplus_compat_patch,
+    check_benchmark_checkpoint,
     detect_model_type,
     disable_esm2_token_dropout,
     fix_amplify_meta_tensors,
@@ -217,7 +220,7 @@ def _model_signature_paths(model_path: Path) -> list[Path]:
         candidates.update(path for path in model_path.glob(pattern) if path.is_file())
     if not candidates:
         return [model_path]
-    return sorted(candidates)[:32]
+    return sorted(candidates)
 
 
 def _model_cache_namespace(model_name: str) -> str:
@@ -249,8 +252,9 @@ def _clear_model_cache_dirs(embed_cache_dir: str, model_name: str) -> int:
         return 0
 
     removed = 0
-    for cache_dir in cache_root.glob(f"{safe_model_name(model_name)}*"):
-        if cache_dir.is_dir():
+    model_pattern = re.compile(re.escape(safe_model_name(model_name)) + r"(?:_[0-9a-f]{12})?")
+    for cache_dir in cache_root.iterdir():
+        if model_pattern.fullmatch(cache_dir.name) and cache_dir.is_dir():
             shutil.rmtree(cache_dir)
             removed += 1
     return removed
@@ -420,6 +424,7 @@ def load_model(
     return paths -- the base ESM-2 35M checkpoint takes the FastPLM-ESM2 branch,
     not the SentenceTransformer or generic AutoModel ones.
     """
+    check_benchmark_checkpoint(model_name)
     obj, is_sbert, dev = _load_model_impl(model_name, device, torch_dtype)
 
     tokenizer = None
@@ -1200,6 +1205,28 @@ def _sanitize_nan(embs: np.ndarray) -> np.ndarray:
     return embs
 
 
+@contextmanager
+def _legacy_embedding_cache(shared_path: Optional[str]):
+    """Keep FastESM's sequence dictionary atomic across benchmark workers."""
+    if shared_path is None:
+        yield {}
+        return
+    shared = Path(shared_path)
+    shared.parent.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(shared) + ".lock"):
+        cached = torch.load(shared, map_location="cpu", weights_only=True) if shared.is_file() else {}
+        original_size = len(cached)
+        yield cached
+        if len(cached) != original_size:
+            try:
+                with tempfile.TemporaryDirectory(dir=shared.parent) as work:
+                    private = Path(work) / "embeddings.pth"
+                    torch.save(cached, private)
+                    os.replace(private, shared)
+            except OSError as exc:
+                logger.warning("Could not publish embedding cache %s: %s", shared, exc)
+
+
 def embed_sequences(
     model_obj,
     is_sbert: bool,
@@ -1291,58 +1318,45 @@ def embed_sequences(
             # Note: embed_dataset truncates sequences to max_len, so dict keys are
             # truncated. We truncate the lookup keys to match.
             embed_tokenizer = getattr(model, "tokenizer", None)
-            # Use a model-specific save path if provided; otherwise disable caching
-            # entirely so different models never share stale cached embeddings.
-            _use_cache = embed_save_path is not None
-            if _use_cache:
-                assert embed_save_path is not None
-                os.makedirs(os.path.dirname(embed_save_path), exist_ok=True)
-            # IMPORTANT: embed_dataset() unconditionally loads from save_path
-            # when the file exists (regardless of the `save` flag).  When
-            # caching is disabled we must pass a guaranteed-nonexistent path
-            # so stale embeddings from a prior model are never loaded.
-            if _use_cache:
-                _save_path = embed_save_path
-            else:
-                _save_path = os.path.join(
-                    tempfile.mkdtemp(), "_no_cache_embeddings.pth"
-                )
-            kwargs = dict(
-                sequences=flat_seqs,
-                batch_size=batch_size,
-                max_len=max_length,
-                full_embeddings=False,
-                embed_dtype=torch.float32,
-                pooling_types=["mean"],
-                save=_use_cache,
-                save_path=_save_path,
-            )
-            if embed_tokenizer is not None:
-                kwargs["tokenizer"] = embed_tokenizer
-            with torch.inference_mode():
-                emb_dict = model.embed_dataset(**kwargs)
-            if not emb_dict:
-                raise RuntimeError("embed_dataset returned no embeddings")
-            # Re-order dict results to match original input order.
-            # embed_dataset keys are truncated sequences; truncate lookups to match.
-            embs_list = []
-            missing_keys = []
-            for s in flat_seqs:
-                key = s[:max_length]
-                val = emb_dict.get(key)
-                if val is None:
-                    # Fallback: try untruncated key (short sequences)
-                    val = emb_dict.get(s)
-                if val is None:
-                    missing_keys.append(key)
-                    continue
-                embs_list.append(val.numpy() if isinstance(val, torch.Tensor) else val)
-            if missing_keys:
-                raise RuntimeError(
-                    "embed_dataset returned incomplete embeddings for "
-                    f"{len(missing_keys)} sequence(s); example key: {missing_keys[0]!r}"
-                )
-            embs = np.stack(embs_list, axis=0)
+            with _legacy_embedding_cache(embed_save_path) as emb_dict:
+                missing = [s for s in flat_seqs if s[:max_length] not in emb_dict and s not in emb_dict]
+                if missing:
+                    # FastESM reads any existing path even with save=False.
+                    with tempfile.TemporaryDirectory() as work, torch.inference_mode():
+                        new_embeddings = model.embed_dataset(
+                            sequences=missing,
+                            batch_size=batch_size,
+                            max_len=max_length,
+                            full_embeddings=False,
+                            embed_dtype=torch.float32,
+                            pooling_types=["mean"],
+                            save=False,
+                            save_path=os.path.join(work, "embeddings.pth"),
+                            **({"tokenizer": embed_tokenizer} if embed_tokenizer is not None else {}),
+                        )
+                    if not new_embeddings:
+                        raise RuntimeError("embed_dataset returned no embeddings")
+                    emb_dict.update(new_embeddings)
+                # Re-order dict results to match original input order.
+                # embed_dataset keys are truncated sequences; truncate lookups to match.
+                embs_list = []
+                missing_keys = []
+                for s in flat_seqs:
+                    key = s[:max_length]
+                    val = emb_dict.get(key)
+                    if val is None:
+                        # Fallback: try untruncated key (short sequences)
+                        val = emb_dict.get(s)
+                    if val is None:
+                        missing_keys.append(key)
+                        continue
+                    embs_list.append(val.numpy() if isinstance(val, torch.Tensor) else val)
+                if missing_keys:
+                    raise RuntimeError(
+                        "embed_dataset returned incomplete embeddings for "
+                        f"{len(missing_keys)} sequence(s); example key: {missing_keys[0]!r}"
+                    )
+                embs = np.stack(embs_list, axis=0)
             # Fall through to shared reassembly logic below (pair concat / dedup restore)
 
         else:
@@ -1370,12 +1384,11 @@ def embed_sequences(
                     orig_len = inputs["input_ids"].shape[1]
 
                     if is_amplify_model:
+                        param = next(model.parameters(), None)
+                        mask_dtype = amp_dtype or (param.dtype if param is not None else None)
                         input_ids, additive_mask, orig_len, _ = _prepare_amplify_inputs(
-                            inputs["input_ids"], pooling_mask, device=device
+                            inputs["input_ids"], pooling_mask, device=device, dtype=mask_dtype
                         )
-                        # Cast additive mask to match autocast dtype for xformers
-                        if amp_dtype is not None:
-                            additive_mask = additive_mask.to(amp_dtype)
                         with amp_ctx:
                             with torch.inference_mode():
                                 outputs = model(
@@ -1496,7 +1509,10 @@ def evaluate_multilabel(
         return {"Error": "No valid samples after label filtering"}
 
     clf = OneVsRestClassifier(
-        make_pipeline(StandardScaler(), LogisticRegression(solver="liblinear")),
+        make_pipeline(
+            StandardScaler(),
+            LogisticRegression(solver="liblinear", random_state=BENCHMARK_SEED),
+        ),
         n_jobs=-1,
     )
     clf.fit(X_train_f, y_train_f)
@@ -1538,13 +1554,13 @@ def make_probe_model(probe_type: str, problem_type: str) -> Any:
         if problem_type == "binary":
             return make_pipeline(
                 StandardScaler(),
-                LogisticRegression(solver="liblinear"),
+                LogisticRegression(solver="liblinear", random_state=BENCHMARK_SEED),
             )
         if problem_type == "multiclass":
             return OneVsRestClassifier(
                 make_pipeline(
                     StandardScaler(),
-                    LogisticRegression(solver="liblinear"),
+                    LogisticRegression(solver="liblinear", random_state=BENCHMARK_SEED),
                 ),
                 n_jobs=-1,
             )
@@ -2663,6 +2679,7 @@ def main():
     config = {
         "model": args.model_name,
         "probe_type": args.probe_type,
+        "amp_dtype": args.amp_dtype,
         "tasks": args.tasks,
         "max_samples": args.max_samples,
         "output_dir": args.output_dir,
@@ -2796,10 +2813,14 @@ def main():
         )
     if config.get("cache_embeddings"):
         cache_namespace = _model_cache_namespace(config["model"])
+        # Legacy FastESM indexes its file only by sequence. Separate inference
+        # settings and Hub revisions before reusing that file across processes.
+        hf_config = getattr(model_obj[1], "config", None) if not is_sbert else None
+        revision = getattr(hf_config, "_commit_hash", None)
+        protocol = (config["model"], revision, config["max_length"], str(torch_dtype), str(amp_dtype))
+        protocol_key = hashlib.sha256(repr(protocol).encode()).hexdigest()[:16]
         embed_save_path = os.path.join(
-            config.get("embed_cache_dir", "embed_cache"),
-            cache_namespace,
-            "embeddings.pth",
+            config["embed_cache_dir"], cache_namespace, f"embeddings-{protocol_key}.pth"
         )
         logger.info(f"Embedding cache enabled: {embed_save_path}")
     else:

@@ -18,10 +18,20 @@ import glob
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+
+from bootstrap_ci import boot_ci
 
 ROOT = Path(__file__).parent
 BENCH = ROOT / "results" / "benchmarks"
+ICLR = ROOT / "results" / "iclr_rebuttal"
+MMSEQS = "MMseqs2 (-s 7.5)"
+STRICT_ALIGNMENTS = {
+    MMSEQS: ICLR / "mmseqs_scope" / "mmseqs_strict.npz",
+    "HMMER (phmmer, filters off)": ICLR / "phmmer" / "phmmer_filters_off_strict.npz",
+}
+RETRIEVAL_METRICS = {"hit1": "R@1", "hit10": "R@10", "hit30": "R@30", "ap": "MAP"}
 
 # Suite arms, as (display model, scale, results dir prefix). The directory names
 # carry historical run names -- "protsent_old" is V1, "protsent_v3" is V2 -- so
@@ -36,14 +46,9 @@ ARMS = [
     ("ProtSent-V1", "150M", BENCH / "v2_150m", "protsent_v1_150m"),
     ("ProtSent-V2", "150M", BENCH / "v2_150m", "protsent_v2_150m"),
     ("ProtSent-V2.5", "150M", BENCH / "v2_150m", "protsent_v2p5_150m"),
-    # Different model family and a third scale. CLAUDE.md: this is NOT a
-    # controlled comparison against the ProtSent line -- it crosses family and
-    # scale at once, and raw mean-pooled ESM-C is weak at retrieval to begin
-    # with, below ESM-2 35M. Kept in the table because the numbers are real and
-    # a reader looking for them should not have to hunt; labelled so nobody
-    # reads a head-to-head into it.
-    ("ESM-C 300M (uncontrolled)", "300M", BENCH / "ism", "esmc_300m"),
-    ("ISM-C 300M (uncontrolled)", "300M", BENCH / "ism", "ismc_300m"),
+    ("ESM-C 300M", "300M", BENCH / "ism", "esmc_300m"),
+    ("ISM-C 300M", "300M", BENCH / "ism", "ismc_300m"),
+    ("ProtSent-ESMC-300M-V2", "300M", BENCH / "ism", "protsent_esmc_300m_v2"),
 ]
 
 RETRIEVAL_TASK = "SCOPe-40 Structural Retrieval"
@@ -105,6 +110,13 @@ def suite_rows() -> list[dict]:
     return out
 
 
+def strict_alignment_scores(path: Path) -> dict[str, float]:
+    """Family retrieval on eligible SCOPe queries, counting only returned hits."""
+    with np.load(path) as scores:
+        eligible = scores["eligible"]
+        return {key: float(scores[key][eligible].mean()) for key in RETRIEVAL_METRICS}
+
+
 def retrieval_rows() -> list[dict]:
     """SCOPe-40, eligible-query figures only.
 
@@ -134,42 +146,29 @@ def retrieval_rows() -> list[dict]:
                         "source": "suite",
                     }
                 )
-    # Alignment baselines. hmmer_maxsens.json is the filters-off run: the
-    # default-filter run is weaker, and quoting it once produced a published
-    # claim that ProtSent beats profile search at top-1, which it does not.
-    hmmer = json.loads((BENCH / "hmmer_maxsens.json").read_text())["eligible"]
-    for key, name in (("hit1", "R@1"), ("hit10", "R@10"), ("hit30", "R@30"), ("ap", "MAP")):
-        out.append(
-            {
-                "model": "HMMER (phmmer, filters off)",
-                "scale": "n/a",
-                "metric": name,
-                "value": round(hmmer[key], 4),
-                "source": "hmmer_maxsens.json",
-            }
-        )
-    # MMseqs2 from the 2026-07-31 scoring, not mmseqs_baseline.json, whose hit30
-    # differs by 0.021 under an earlier scoring (CLAUDE.md).
-    mm = json.loads((BENCH / "scope40_bootstrap_ci_150m.json").read_text())["marginal"]["MMseqs2"]
-    for key, name in (("hit1", "R@1"), ("hit10", "R@10"), ("hit30", "R@30"), ("ap", "MAP")):
-        out.append(
-            {
-                "model": "MMseqs2 (-s 7.5)",
-                "scale": "n/a",
-                "metric": name,
-                "value": round(mm[key]["mean"], 4),
-                "source": "scope40_bootstrap_ci_150m.json",
-            }
-        )
+    for model, path in STRICT_ALIGNMENTS.items():
+        scores = strict_alignment_scores(path)
+        for key, name in RETRIEVAL_METRICS.items():
+            out.append(
+                {
+                    "model": model,
+                    "scale": "n/a",
+                    "metric": name,
+                    "value": round(scores[key], 4),
+                    "source": str(path.relative_to(ROOT / "results")),
+                }
+            )
     return out
 
 
 def ci_rows() -> list[dict]:
-    """Paired bootstrap deltas, which are the only resolved comparisons we have."""
+    """Embedding comparisons from the suite. July alignment runs padded missing hits."""
     out: list[dict] = []
     for path in sorted(BENCH.glob("scope40_bootstrap_ci*.json")):
         data = json.loads(path.read_text())
         for comparison, metrics in data.get("paired", {}).items():
+            if any(method in comparison for method in ("MMseqs2", "HMMER")):
+                continue
             for metric, v in metrics.items():
                 if not isinstance(v, dict) or "lo" not in v:
                     continue
@@ -188,6 +187,27 @@ def ci_rows() -> list[dict]:
                     }
                 )
     return out
+
+
+def strict_ci_rows() -> list[dict]:
+    """Pair raw pooled ProtSent-V2 with each alignment method in ICLR query order."""
+    rows = []
+    with np.load(ICLR / "analysis" / "per_query.npz") as embeddings:
+        for method, path in STRICT_ALIGNMENTS.items():
+            with np.load(path) as alignment:
+                eligible = alignment["eligible"]
+                for scale in ("35M", "150M"):
+                    prefix = f"protsent_{scale.lower()}|scope|raw|"
+                    if not np.array_equal(eligible, embeddings[prefix + "eligible"]):
+                        raise ValueError(f"Eligibility differs for {method} and ProtSent-V2 {scale}")
+                    for key, metric in RETRIEVAL_METRICS.items():
+                        model = embeddings[prefix + key][eligible]
+                        baseline = alignment[key][eligible]
+                        delta, lo, hi = boot_ci(model - baseline)
+                        rows.append({"scale": scale, "alignment": method, "metric": metric,
+                                     "ProtSent-V2": model.mean(), "alignment score": baseline.mean(),
+                                     "delta": delta, "95% CI low": lo, "95% CI high": hi})
+    return rows
 
 
 def _md(df: pd.DataFrame, index_names: list[str]) -> str:
@@ -217,15 +237,17 @@ def render(suite: pd.DataFrame, retrieval: pd.DataFrame, cis: pd.DataFrame) -> s
         "test resolves almost none of the win/tie/loss records, so comparative",
         "adjectives over them are not supportable.",
         "",
-        "**ESM-C / ISM-C rows are not a controlled comparison.** They cross model",
-        "family and scale at once, and raw mean-pooled ESM-C is weak at retrieval to",
-        "begin with -- below ESM-2 35M. They do not establish anything about",
-        "contrastive post-training versus structure distillation.",
+        "The three 300M models share the ESM-C backbone. The 35M and 150M models use ESM-2.",
+        "[Matched 300M comparison](benchmarks/ISM_COMPARISON.md#iclr-comparison-on-esm-c-300m)",
         "",
         "CATH / ProtTucker-EAT results are a separate protocol and live in",
         "`results/benchmarks/cath_eat/CATH_COMPARISON.md` and `CATH_LEVELS.md`.",
         "",
         "## SCOPe-40 retrieval",
+        "",
+        "Embedding scores come from the benchmark suite. The ICLR alignment runs",
+        "count only hits returned by each tool. Every eligible",
+        "query contributes to the mean, including queries without a hit.",
         "",
     ]
     piv = retrieval.pivot_table(
@@ -233,8 +255,18 @@ def render(suite: pd.DataFrame, retrieval: pd.DataFrame, cis: pd.DataFrame) -> s
     ).reindex(columns=["R@1", "R@10", "R@30", "MAP"])
     lines += [_md(piv.round(4), ["scale", "model"]), ""]
 
+    lines += ["## ICLR paired alignment comparisons", "",
+              "The ICLR runs rescored pooled ProtSent-V2 on the same eligible queries as each",
+              "alignment method. Each delta is ProtSent-V2 minus alignment. The 95% intervals",
+              "use 10,000 paired bootstrap samples. [Model scores and phmmer comparisons](iclr_rebuttal/phmmer/paired.json)",
+              "and [MMseqs2 scores by query](iclr_rebuttal/mmseqs_scope/mmseqs_strict.npz).", "",
+              _md(pd.DataFrame(strict_ci_rows()).set_index("scale"), ["scale", "alignment", "metric"]), ""]
+
     if not cis.empty:
-        lines += ["## Paired bootstrap comparisons", "",
+        lines += ["## Historical paired bootstrap comparisons between embeddings", "",
+                  "The NeurIPS MMseqs2 intervals used rankings padded with unreturned targets and remain",
+                  "in the [35M](benchmarks/scope40_bootstrap_ci.json) and",
+                  "[150M](benchmarks/scope40_bootstrap_ci_150m.json) historical results.", "",
                   _md(cis.set_index("comparison"), ["comparison", "metric", "source"]), ""]
 
     # Iterate the scales the data actually has. A literal list here silently
@@ -251,12 +283,13 @@ def render(suite: pd.DataFrame, retrieval: pd.DataFrame, cis: pd.DataFrame) -> s
 
 
 def selfcheck() -> int:
-    """Guard the two mistakes this table exists to prevent."""
+    """Verify alignment rows against the independently saved run summaries."""
     retrieval = pd.DataFrame(retrieval_rows())
-    hm = retrieval[(retrieval.model.str.startswith("HMMER")) & (retrieval.metric == "R@1")]
-    assert abs(float(hm.value.iloc[0]) - 0.7525) < 1e-3, f"HMMER R@1 wrong: {hm.value.iloc[0]}"
-    mm = retrieval[(retrieval.model.str.startswith("MMseqs2")) & (retrieval.metric == "R@1")]
-    assert abs(float(mm.value.iloc[0]) - 0.6556) < 1e-3, f"MMseqs2 R@1 wrong: {mm.value.iloc[0]}"
+    for model, path in STRICT_ALIGNMENTS.items():
+        summary = json.loads(path.with_name("summary.json").read_text())
+        expected = summary["strict"] if "strict" in summary else summary
+        actual = retrieval[retrieval.model == model].set_index("metric").value.to_dict()
+        assert actual == {name: round(expected[key], 4) for key, name in RETRIEVAL_METRICS.items()}
     suite = pd.DataFrame(suite_rows())
     assert not suite.empty, "no suite rows"
     assert suite.value.between(-1, 1).all(), "metric outside [-1, 1]"

@@ -1,0 +1,19 @@
+{
+  "n_dms_wild_types": 3576,
+  "scope": {
+    "n": 2207,
+    "queries_ge_0.3": 417,
+    "queries_ge_0.4": 268,
+    "queries_ge_0.5": 213,
+    "queries_ge_0.7": 182,
+    "queries_ge_0.9": 129
+  },
+  "cath_test": {
+    "n": 219,
+    "queries_ge_0.3": 57,
+    "queries_ge_0.4": 45,
+    "queries_ge_0.5": 34,
+    "queries_ge_0.7": 27,
+    "queries_ge_0.9": 19
+  }
+}

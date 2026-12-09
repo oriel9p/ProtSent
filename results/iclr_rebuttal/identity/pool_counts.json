@@ -1,0 +1,17 @@
+{
+  "pfam": {
+    "rows": 28530684,
+    "unique_sequences": 28530684,
+    "unique_families": 29395,
+    "unique_group_ids": 29395
+  },
+  "afdb": {
+    "rows": 135404259,
+    "unique_sequences": 117549800
+  },
+  "string": {
+    "rows": 76070154,
+    "unique_sequences": 14567625,
+    "unique_unordered_pairs": 76069731
+  }
+}

@@ -251,6 +251,29 @@ def from_pretrained_with_flash(model_cls, model_name: str, **extra_kwargs):
         raise
 
 
+def check_benchmark_checkpoint(model_name: str) -> None:
+    """Reject local teacher/student training exports before HF initializes missing weights."""
+    root = Path(model_name)
+    if not root.is_dir():
+        return
+    from safetensors import safe_open
+
+    prefixes = ("student.", "teacher.", "_orig_mod.student.", "_orig_mod.teacher.")
+    for backbone in (root, root / "0_Transformer"):
+        weights = backbone / "model.safetensors"
+        shards = backbone / "model.safetensors.index.json"
+        if weights.is_file():
+            with safe_open(weights, framework="pt") as handle:
+                keys = handle.keys()
+        elif shards.is_file():
+            keys = json.loads(shards.read_text())["weight_map"]
+        else:
+            continue
+        for key in keys:
+            if key.startswith(prefixes):
+                raise RuntimeError(f"Cannot benchmark wrapper-prefixed weights in {backbone}: {key}")
+
+
 def disable_esm2_token_dropout(model) -> bool:
     """Disable ESM2 token_dropout to work around HuggingFace transformers bug.
 
@@ -389,7 +412,7 @@ def _pad_to_multiple(tensor: torch.Tensor, multiple: int, value=0):
     return nn.functional.pad(tensor, (0, pad_len), value=value), pad_len
 
 
-def _prepare_amplify_inputs(input_ids, attention_mask, device=None):
+def _prepare_amplify_inputs(input_ids, attention_mask, device=None, dtype=None):
     """Pad inputs and build additive mask for AMPLIFY/xformers.
 
     Returns (input_ids, additive_mask, orig_len, pad_len).
@@ -413,6 +436,8 @@ def _prepare_amplify_inputs(input_ids, attention_mask, device=None):
     # Match compute dtype (bf16 under autocast, or model param dtype)
     if torch.is_autocast_enabled():
         additive_mask = additive_mask.to(torch.get_autocast_dtype("cuda"))
+    elif dtype is not None:
+        additive_mask = additive_mask.to(dtype)
     if device is not None:
         additive_mask = additive_mask.to(device)
 
@@ -810,8 +835,9 @@ class AMPLIFYWrapper(_PLMWrapperBase):
         return BaseModelOutput(last_hidden_state=embedding)
 
     def _prepare_inputs(self, input_ids, attention_mask):
+        param = next(self.model.parameters(), None)
         input_ids, additive_mask, orig_len, _ = _prepare_amplify_inputs(
-            input_ids, attention_mask
+            input_ids, attention_mask, dtype=param.dtype if param is not None else None
         )
         return {
             "input_ids": input_ids,

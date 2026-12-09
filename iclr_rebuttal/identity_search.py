@@ -14,19 +14,21 @@ are an upper bound on identity to the dc40 corpus actually trained on.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from iclr_rebuttal.replay_inputs import DATA, read_inputs  # noqa: E402
 OUT = ROOT / "results/iclr_rebuttal/identity"
-WORK = Path("/storage/users/ddofer/tmp/iclr_identity_work")  # large FASTAs; deleted at the end
-MMSEQS = "/storage/users/ddofer/software/mmseqs/bin/mmseqs"
-DATA = Path("/storage/users/ddofer/data")
+MMSEQS = os.environ.get("MMSEQS") or shutil.which("mmseqs") or "/storage/users/ddofer/software/mmseqs/bin/mmseqs"
 THREADS = "48"
 FMT = "query,target,fident,alnlen,qlen,tlen,qstart,qend,evalue,bits"
 
@@ -37,15 +39,19 @@ def write_fasta(seqs, path: Path) -> None:
             fh.write(f">{i}\n{s}\n")
 
 
-def search(q: Path, t: Path, tsv: Path, extra=()) -> None:
+def search(work: Path, q: Path, t: Path, tsv: Path, extra=()) -> None:
     if tsv.exists():
         return
-    tmp = WORK / f"tmp_{tsv.stem}"
-    cmd = [MMSEQS, "easy-search", str(q), str(t), str(tsv) + ".part", str(tmp),
+    tmp = work / f"tmp_{tsv.stem}"
+    partial = tsv.with_suffix(f".{os.getpid()}.part")
+    cmd = [MMSEQS, "easy-search", str(q), str(t), str(partial), str(tmp),
            "--format-output", FMT, "-s", "7.5", "-e", "10", "--min-seq-id", "0", "-c", "0",
            "--max-seqs", "1000", "--threads", THREADS, *extra]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
-    Path(str(tsv) + ".part").rename(tsv)
+    try:
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+        partial.replace(tsv)
+    finally:
+        partial.unlink(missing_ok=True)
     shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -60,11 +66,18 @@ def max_identity(tsv: Path, n: int) -> np.ndarray:
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    WORK.mkdir(parents=True, exist_ok=True)
-    meta = json.loads((ROOT / "results/iclr_rebuttal/embeddings/inputs.json").read_text())
+    # FASTAs and MMseqs scratch belong to this invocation alone. Completed hit tables remain in OUT.
+    scratch_root = Path(os.environ.get("ICLR_SCRATCH", DATA.parent / "tmp"))
+    scratch_root.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="iclr-identity-", dir=scratch_root) as scratch:
+        return run(Path(scratch))
+
+
+def run(work: Path) -> int:
+    meta = read_inputs()
     queries = meta["seqs"]["scope"] + meta["seqs"]["cath_test"]
     n_scope = len(meta["seqs"]["scope"])
-    qfa = WORK / "queries.fasta"
+    qfa = work / "queries.fasta"
     write_fasta(queries, qfa)
 
     counts = {}
@@ -74,7 +87,7 @@ def main() -> int:
         "string": ("stringdb_train.parquet", ["seq1", "seq2"]),
     }
     for name, (fn, cols) in pools.items():
-        fa = WORK / f"{name}.fasta"
+        fa = work / f"{name}.fasta"
         lf = pl.scan_parquet(DATA / fn)
         c = {"rows": lf.select(pl.len()).collect().item()}
         uniq = pl.concat([lf.select(pl.col(x).alias("s")) for x in cols]).unique().collect(engine="streaming")["s"]
@@ -93,7 +106,7 @@ def main() -> int:
              .select((pl.lit(">") + pl.int_range(pl.len()).cast(pl.String) + pl.lit("\n") + pl.col("s")).alias("x"))
              .write_csv(fa, include_header=False, quote_style="never"))
         del uniq
-        search(qfa, fa, OUT / f"hits_{name}.tsv")
+        search(work, qfa, fa, OUT / f"hits_{name}.tsv")
     (OUT / "pool_counts.json").write_text(json.dumps(counts, indent=2))
 
     ident = {name: max_identity(OUT / f"hits_{name}.tsv", len(queries)) for name in pools}
@@ -105,13 +118,13 @@ def main() -> int:
 
     # E6: DMS wild types vs the two structural benchmarks
     wt = (pl.scan_parquet(DATA / "dms_cosent.parquet").select("sentence_1").unique().collect()["sentence_1"].to_list())
-    write_fasta(wt, WORK / "dms_wt.fasta")
-    write_fasta(meta["seqs"]["scope"], WORK / "scope.fasta")
-    write_fasta(meta["seqs"]["cath_test"], WORK / "cath_test.fasta")
+    write_fasta(wt, work / "dms_wt.fasta")
+    write_fasta(meta["seqs"]["scope"], work / "scope.fasta")
+    write_fasta(meta["seqs"]["cath_test"], work / "cath_test.fasta")
     e6 = {"n_dms_wild_types": len(wt)}
     for bench in ("scope", "cath_test"):
         tsv = OUT / f"dms_vs_{bench}.tsv"
-        search(WORK / f"{bench}.fasta", WORK / "dms_wt.fasta", tsv)  # benchmark as query: identity over the benchmark sequence
+        search(work, work / f"{bench}.fasta", work / "dms_wt.fasta", tsv)  # benchmark as query: identity over the benchmark sequence
         n = len(meta["seqs"][bench])
         mi = max_identity(tsv, n)
         e6[bench] = {"n": n, **{f"queries_ge_{t}": int((mi >= t).sum()) for t in (0.3, 0.4, 0.5, 0.7, 0.9)}}
@@ -120,7 +133,6 @@ def main() -> int:
 
     sc = ident["union"][:n_scope]
     print("SCOPe union identity median", float(np.median(sc)))
-    shutil.rmtree(WORK, ignore_errors=True)
     return 0
 
 

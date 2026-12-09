@@ -1,5 +1,7 @@
 # Training runs — what exists, what it was trained on, where its results live
 
+The [ICLR results index](results/iclr_rebuttal/README.md) identifies the primary study checkpoints and the November controls. The V1 submission below is the earlier NeurIPS version.
+
 One row per model that has been trained or is training. The point of this file is
 that no run silently overwrites another and no results table is ambiguous about
 which checkpoint produced it.
@@ -371,24 +373,16 @@ They differ in both family and scale, and raw mean-pooled ESM-C is simply weak a
 retrieval — below even ESM-2 35M. Nothing there separates "contrastive post-training
 beats structure distillation" from "ESM-2 beats ESM-C at this task".
 
-**ProtSent-ESMC-300M-V2 is that missing cell.** ProtSent post-training run directly on
-the ESM-C backbone, giving the 2x2 of {ESM-C, ISM-C} x {raw, ProtSent} this section asked
-for. `load_model_for_training` already built a SentenceTransformer over
-`Synthyra/ESMplusplus_small` with no code changes needed — see
-`train_esmc_300m_v2.sh` and the sampler-hazard section below for what it took to get a
-multi-GPU run to survive. Point estimate is the best R@1 and MAP in the whole table,
-ProtSent or baseline — above HMMER filters-off, the project's authoritative top baseline
-(`results/benchmarks/hmmer_maxsens.json`). **This is a point estimate, not yet bootstrap
-CI'd** (the "Quote these" intervals above are for the 150M arms only) — do not cite the
-HMMER comparison as resolved until `bootstrap_ci.py` is run against this arm.
+ProtSent-ESMC-300M-V2 uses the same ESM-C backbone as the vanilla and ISM-C arms.
+For the subsequent ICLR comparison against filters-off phmmer, see the paired
+intervals under `strict → protsent_esmc_300m → model_minus_phmmer`.
+[ICLR phmmer results](results/iclr_rebuttal/phmmer/paired.json)
 
 ### ProtSent-ESMC-300M-V2 vs its own backbone and vs ISM-C, 23 tasks
 
 Full per-task CSVs: `results/benchmarks/ism/protsent_esmc_300m_v2_{knn,linear}/`. Same
 `-e test`, seed 42, 23-task set as the ESM-C/ISM-C arms above, so directly comparable —
-`ism_comparison.py` has not been re-run for this arm, so these are hand-tallied counts,
-not the sign-test / bootstrap machinery used above. Do not upgrade these to a
-significance claim.
+the counts below are descriptive. The [per-task comparison](results/benchmarks/ISM_COMPARISON.md) includes this arm.
 
 | probe | vs ESM-C 300M (own backbone) | vs ISM-C 300M |
 |---|---|---|

@@ -21,15 +21,15 @@ import torch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import late_interaction as li  # noqa: E402
+from iclr_rebuttal.replay_inputs import MODEL_DIR, pfam_exclusions, read_inputs  # noqa: E402
 from bootstrap_ci import per_query_metrics  # noqa: E402
 
 OUT = ROOT / "results/iclr_rebuttal/maxsim"
 ARMS = {
     "esm2_35m": "/storage/models/ESM2-35M",
-    "protsent_35m": str(ROOT / "models/protsent_esm2_35m_v3/final"),
+    "protsent_35m": str(MODEL_DIR / "protsent_esm2_35m_v3/final"),
     "esm2_150m": "Synthyra/ESM2-150M",
-    "protsent_150m": str(ROOT / "models/protsent_esm2_150m_v2/final"),
+    "protsent_150m": str(MODEL_DIR / "protsent_esm2_150m_v2/final"),
 }
 N_FIT = 3000
 
@@ -65,11 +65,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=sorted(ARMS))
     a = ap.parse_args()
-    meta = json.loads((ROOT / "results/iclr_rebuttal/embeddings/inputs.json").read_text())
+    meta = read_inputs()
     seqs, fam = meta["seqs"]["scope"], np.asarray(meta["labels"]["scope_family"])
-    excl = set(json.loads((ROOT / "results/iclr_rebuttal/embeddings/pfam_fit_exclude.json").read_text())["idx"])
+    excl = set(pfam_exclusions())
     fit_seqs = [s for i, s in enumerate(meta["seqs"]["pfam_fit"]) if i not in excl][:N_FIT]
     dev = "cuda"
+    import late_interaction as li
+
     mve, _ = li.build_multivector_encoder(ARMS[a.arm], proj_dim=0, max_seq_length=1024, device=dev)
     enc = lambda s: [torch.as_tensor(np.asarray(t), dtype=torch.float32)
                      for t in mve.encode_document(list(s), batch_size=64, show_progress_bar=False,
