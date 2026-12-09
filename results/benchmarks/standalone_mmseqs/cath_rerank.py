@@ -14,10 +14,18 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path.cwd()))
+from rerank_300m import (
+    ARCHIVE,
+    CHECKPOINT,
+    ResidueIndex,
+    encode_residues,
+    load_encoder,
+    score_candidates,
+)
+from residue_whitening import load_transform, whiten_residues
+
 from bootstrap_ci import boot_ci
 from iclr_rebuttal.replay_inputs import PROTBENCH, pfam_exclusions, read_inputs
-from rerank_300m import ARCHIVE, CHECKPOINT, ResidueIndex, encode_residues, load_encoder, score_candidates
-from residue_whitening import load_transform, whiten_residues
 
 sys.path.append(str(PROTBENCH))
 from cath_levels import nearest_neighbour

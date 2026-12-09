@@ -4,6 +4,8 @@
 
 The [ICLR 2027 submission and author responses](https://openreview.net/forum?id=1c3pKiIRXP) describe the three-backbone study. The [rebuttal results](results/iclr_rebuttal/README.md) include the held-out whitening comparison and alignment scores. The root [ProtSent.pdf](ProtSent.pdf) and [NeurIPS rebuttal](rebuttal/FINAL_rebuttal.md) are earlier versions.
 
+The same ProtSent-ESMC-300M checkpoint reaches 82.2% family R@1 and 0.798 MAP on SCOPe-40 with top-30 residue MaxSim. The paper's pooled 300M row reached 79.7% and 0.769. The reranker also reaches 78.0% superfamily accuracy on CATH-EAT. [Post-paper results and reproduction](results/benchmarks/standalone_mmseqs/README.md)
+
 ProtSent trains protein language models to place related sequences near one another. The ICLR ESM-2 models use Pfam families, AlphaFold DB structural clusters and STRING interactions. The ESM-C model also uses deep mutational scanning data. [Training runs and checkpoints](RUNS.md)
 
 **Models:** [ProtSent-ESM2-35M](https://huggingface.co/oriel9p/protsent-esm2-35M) | [ProtSent-ESM2-150M](https://huggingface.co/oriel9p/protsent-esm2-150M) | [ProtSent-V2-35M](https://huggingface.co/GrimSqueaker/ProtSent-V2-35M) | [ProtSent-V2-150M](https://huggingface.co/GrimSqueaker/ProtSent-V2-150M)

@@ -18,6 +18,12 @@ ProtSent-ESMC-300M retrieved the correct SCOPe-40 family first for **82.2%** of 
 
 The gallery contains 2,207 domains. Family scores average over 1,693 queries with a non-self family relative. The all-pairs searches each returned all 4,868,642 directed non-self alignments. The three-iteration searches built profiles from the same gallery. The reranker used the raw 300M checkpoint, with padding and boundary tokens excluded from MaxSim. Four sequences exceeded the archived limit of 1,022 residues.
 
+## Comparison with the paper
+
+Table 2 of the paper reports 79.7% family R@1 and 0.769 MAP for pooled ProtSent-ESMC-300M. Against the archived pooled replay of the same checkpoint, whitened FP16 MaxSim gains **2.66 percentage points of R@1** (95% paired interval 1.36 to 3.96) and **0.029 MAP** (0.024 to 0.035). The paper's MaxSim table covers 35M and 150M, with 0.750 family MAP for raw residue scoring at 150M. Against the stronger archived 150M run with exhaustive whitened MaxSim, 300M at depth 30 gains 0.024 MAP (0.015 to 0.034). That comparison holds the gallery and query set fixed and changes both backbone and scoring. [Paper Table 2 and Appendix H](https://arxiv.org/html/2605.06830v2) · [Pooled replay](../../iclr_rebuttal/analysis/per_query.npz) · [150M whitened replay](../../iclr_rebuttal/maxsim/protsent_150m_whitened.npz)
+
+The paper's CATH table reports 62.7% superfamily accuracy for pooled ProtSent-150M. The 300M reranker reaches 78.0%. The table has no fine-tuned 300M row, so the paired control is the archived 300M checkpoint with the same cosine shortlist. It reached 72.0% before reranking. [Paper Table 4](https://arxiv.org/html/2605.06830v2#S5.T4) · [CATH per-query results](cath_rerank.json)
+
 ## Where whitening helps
 
 We varied the pooled shortlist and the residue scorer independently at a fixed depth of 30. Pooled whitening used 49,055 Pfam domains. Residue whitening used 3,000 domains remaining after the archived identity exclusions. MaxSim used unit-length vectors before and after whitening. For remote superfamily retrieval, we removed all same-family targets before selecting candidates. This left 1,660 queries with an eligible target. [Experiment](whitening_300m.py) · [Per-query results](whitening_per_query.npz)
@@ -37,7 +43,9 @@ Cache the raw pooled vector and 960-dimensional whitened residue vectors per tar
 
 At one million proteins averaging 300 residues, a full-width FP16 cache takes 576 GB before index overhead. Keep the pooled index resident and fetch only the shortlisted proteins' residues. An approximate pooled index at this scale needs a check of its top-30 recall against exact cosine. SCOPe timings use a resident gallery with 2,207 domains.
 
-**Warm query latency.** On one A100, ProtSent took a median **17.9 ms** for a 133-residue query from tokenization through ranked IDs, with model and gallery already loaded. Across 101 queries spanning the observed lengths, p95 was 25.8 ms. Indexed MMseqs2-GPU took **53.6 ms** for the same query using a resident GPU server. That measures the CLI search with a prepared query database and excludes TSV export. For a batch of 2,207 queries, MMseqs2-GPU searched in **2.36 s**. ProtSent took **16.66 s** for encoding alone and **0.20 s** to rerank the cached shortlists. Encoding dominates when queries arrive as raw sequences. [Model timing](rerank_timing.json) · [MMseqs2 timing](mmseqs_timing.json) · [MMseqs2-GPU methods](https://www.nature.com/articles/s41592-025-02819-8)
+**Warm query latency.** On one A100, ProtSent took a median **17.9 ms** for a 133-residue query from tokenization through ranked IDs, with model and gallery already loaded. Across 101 queries spanning the observed lengths, p95 was 25.8 ms. Indexed MMseqs2-GPU took **53.6 ms** for the same query using a resident GPU server. That measures the CLI search with a prepared query database and excludes TSV export. For a batch of 2,207 queries, MMseqs2-GPU searched in **2.36 s**. ProtSent reranked the cached shortlists in **0.20 s**. [Model timing](rerank_timing.json) · [MMseqs2 timing](mmseqs_timing.json) · [MMseqs2-GPU methods](https://www.nature.com/articles/s41592-025-02819-8)
+
+**Batch encoding.** With the gallery and whitening transform held fixed, BF16 query encoding cut the time for 2,207 domains from **16.70 to 3.78 s** on an A100. These times include packing the query residues and checking their pooled vectors against the archive. The paired intervals for family R@1 and MAP both include zero. Individual top-hit correctness changed for two eligible queries. The median for the fixed 133-residue query stayed near 19 ms in this run. [Precision benchmark](encoder_precision.json) · [Replay script](encoder_precision.py)
 
 Packing target residues contiguously also sped up the original FP32 reranker. On the same 66,210 candidate pairs, its warm A100 time fell from 1.73 to 0.64 s, with identical candidate ordering. The corresponding B300 times were 0.79 and 0.27 s. [Timing harness](time_rerank_300m.py)
 
@@ -59,7 +67,7 @@ ProtoCol is the closest published sequence-only method. It trains a 128-dimensio
 
 ## Reproduce the comparison
 
-To fit the Pfam transform once and reuse it on CATH, run these commands from the full worktree on a GPU. The first command records the fit-domain digest and saves the mean and projection. For inference, exclude boundary tokens, normalize each residue, apply the saved transform, normalize again, and store the resulting vector in FP16. Apply the same transform to incoming queries. [Transform reader](residue_whitening.py)
+Run from the root of this checkout on a GPU that can read the [full ICLR data archive](../../iclr_rebuttal/README.md). Export `PROTSENT_ICLR_ARCHIVE` with the path to the archive's `results/iclr_rebuttal` directory and `PROTBENCH_DIR` with the path to the ProtBench checkout. The first command below records the fit-domain digest and saves the mean and projection. For inference, exclude boundary tokens, normalize each residue, apply the saved transform, normalize again, and store the resulting vector in FP16. Apply the same transform to incoming queries. [Transform reader](residue_whitening.py)
 
 ```bash
 bench=results/benchmarks/standalone_mmseqs
@@ -68,14 +76,16 @@ python "$bench/whitening_300m.py" --out "$work" --save-residue-transform "$work/
 python "$bench/cath_rerank.py" --residue-transform "$work/transform.npz" > "$work/cath.json"
 ```
 
-Run `python results/benchmarks/standalone_mmseqs/rerank_300m.py` from the full worktree on a GPU with the checkpoint available. It prints the per-query scores and checks that the pooled vectors match the archived 300M vectors.
+Run `python "$bench/rerank_300m.py"` on a GPU with the checkpoint available to reproduce the raw-residue reranker. It prints the per-query scores and checks that the pooled vectors match the archived 300M vectors.
 
 If the weights have moved, set `PROTSENT_MODEL_DIR` to the directory containing `protsent_esmc_300m_v2/final`. To time the selected configuration, run `python "$bench/time_rerank_300m.py" --transform "$work/transform.npz" --out "$work/timing.json"`. For indexed MMseqs2, run `python "$bench/mmseqs_timing.py" --gpu > "$work/mmseqs.json"` from an allocation with eight CPU threads and one compatible GPU. Omit `--gpu` for the CPU search.
 
-The [ICLR archive](../../iclr_rebuttal/README.md) identifies the full worktree containing the ordered FASTA, embeddings and model weights. From its root, run the following to reproduce the single-pass all-pairs search. Use `--num-iterations 3` for iterative profiles. For the three-iteration prefiltered run, omit `--prefilter-mode` and use `-s 7.5 -e 10`. The original single-pass run also used `--max-seqs 300`. The MMseqs2 revision and exact all-pairs options are in [comparison.json](comparison.json). [MMseqs2 user guide](https://www.mmseqs.com/latest/userguide.pdf#page=23)
+Run `python "$bench/encoder_precision.py" --out "$work/precision.json"` to compare FP32 and BF16 query encoding on the same gallery.
+
+The following command reproduces the single-pass all-pairs search. Use `--num-iterations 3` for iterative profiles. For the three-iteration prefiltered run, omit `--prefilter-mode` and use `-s 7.5 -e 10`. The original single-pass run used `--max-seqs 300`. The MMseqs2 revision and exact all-pairs options are in [comparison.json](comparison.json). [MMseqs2 user guide](https://www.mmseqs.com/latest/userguide.pdf#page=23)
 
 ```bash
-fasta=results/iclr_rebuttal/mmseqs_scope/scope.fasta
+fasta="$PROTSENT_ICLR_ARCHIVE/mmseqs_scope/scope.fasta"
 work=$(mktemp -d)
 mmseqs easy-search "$fasta" "$fasta" "$work/hits.tsv" "$work/search" \
   --prefilter-mode 2 -e 1e9 --max-seqs 2207 --threads 8 \
@@ -84,17 +94,18 @@ mmseqs easy-search "$fasta" "$fasta" "$work/hits.tsv" "$work/search" \
 
 Rank distinct non-self targets by ascending E-value, descending bitscore and ascending target index. Only returned alignments get credit. The additional other-family comparisons discard same-family targets before scoring. The [three-iteration prefiltered hits](three_iteration_hits.tsv.gz), [prefiltered scores](three_iteration_per_query.npz) and [all-pairs scores](full_gallery_per_query.npz) use the archived query order.
 
-From the repository root, the following checks the primary contrast using the saved outputs. Each `delta_95ci` entry contains the mean paired difference and the lower and upper bounds from 10,000 query-bootstrap replicates.
+From the repository root, the following reproduces the headline paired R@1 comparison against indexed GPU MMseqs2 and the paired gain over the 300M pooled replay. Each result gives the mean difference and the lower and upper bounds from 10,000 query-bootstrap replicates.
 
 ```python
-import json
 from pathlib import Path
 import numpy as np
 from bootstrap_ci import boot_ci
 
 folder = Path("results/benchmarks/standalone_mmseqs")
-model = np.asarray(json.loads((folder / "rerank_300m.json").read_text())["per_query"]["hit1"])
-with np.load(folder / "full_gallery_per_query.npz") as mm:
-    eligible = mm["iter1|family|eligible"]
-    print(boot_ci((model - mm["iter1|family|hit1"])[eligible]))
+with np.load(folder / "whitening_per_query.npz") as scores, \
+     np.load(folder / "indexed_mmseqs_per_query.npz") as mm:
+    eligible = scores["family|eligible"]
+    model = scores["family|raw|white_fp16|30|hit1"].astype(float)[eligible]
+    print("vs indexed GPU MMseqs2", boot_ci(model - mm["gpu|hit1"][eligible]))
+    print("vs pooled 300M", boot_ci(model - scores["family|raw|pooled|hit1"][eligible]))
 ```

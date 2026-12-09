@@ -6,7 +6,8 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EMBEDDINGS = ROOT / "results/iclr_rebuttal/embeddings"
+ARCHIVE = Path(os.environ.get("PROTSENT_ICLR_ARCHIVE", ROOT / "results/iclr_rebuttal")).resolve()
+EMBEDDINGS = ARCHIVE / "embeddings"
 PROTBENCH = Path(os.environ.get("PROTBENCH_DIR", ROOT.parent / "ProtBench")).resolve()
 # ProtBench includes the model path spelling in its embedding cache key.
 MODEL_DIR = Path(os.environ.get("PROTSENT_MODEL_DIR", ROOT / "models")).absolute()

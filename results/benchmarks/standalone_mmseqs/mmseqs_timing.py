@@ -15,6 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path.cwd()))
 from iclr_rebuttal.mmseqs_scope_strict import strict_metrics
+from iclr_rebuttal.replay_inputs import ARCHIVE, SPLIT_DIGESTS
 
 
 def main():
@@ -23,11 +24,11 @@ def main():
     args = parser.parse_args()
     mmseqs = os.getenv("MMSEQS") or shutil.which("mmseqs") or "/storage/users/ddofer/software/mmseqs/bin/mmseqs"
     threads = os.getenv("SLURM_CPUS_PER_TASK", str(len(os.sched_getaffinity(0))))
-    archive = Path("results/iclr_rebuttal")
+    archive = ARCHIVE
     meta = json.loads((archive / "embeddings/inputs.json").read_text())
     seqs = meta["seqs"]["scope"]
     digest = hashlib.sha256(json.dumps(seqs, separators=(",", ":")).encode()).hexdigest()
-    if digest != "7d06c3eea9c4e0df9d1bae8fab1515d83ddb0bdce9ca689952a62475d6e7d1aa":
+    if digest != SPLIT_DIGESTS["scope"]:
         raise ValueError("SCOPe sequence order differs from the archived input")
     family = np.asarray(meta["labels"]["scope_family"])
     eligible = np.load(archive / "mmseqs_scope/mmseqs_strict.npz")["eligible"]

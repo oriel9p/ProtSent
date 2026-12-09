@@ -17,19 +17,19 @@ import torch.nn.functional as F
 
 sys.path.insert(0, str(Path.cwd()))
 from bootstrap_ci import boot_ci, per_query_metrics
+from iclr_rebuttal.replay_inputs import ARCHIVE, SPLIT_DIGESTS
 from protein_benchmark_suite import load_model
 
-ARCHIVE = Path("results/iclr_rebuttal")
 CHECKPOINT = "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final"
 PREFIX = "protsent_esmc_300m|scope|raw|"
-SCOPE_DIGEST = "7d06c3eea9c4e0df9d1bae8fab1515d83ddb0bdce9ca689952a62475d6e7d1aa"
+SCOPE_DIGEST = SPLIT_DIGESTS["scope"]
 
 
-def load_encoder():
+def load_encoder(dtype=None):
     """Load the archived checkpoint, including from a relocated model directory."""
     archived = Path(CHECKPOINT)
     root = Path(os.environ.get("PROTSENT_MODEL_DIR", archived.parents[1]))
-    encoder, _, _ = load_model(str(root / archived.parent.name / archived.name), device="cuda")
+    encoder, _, _ = load_model(str(root / archived.parent.name / archived.name), device="cuda", torch_dtype=dtype)
     return encoder
 
 
@@ -48,7 +48,8 @@ def pack_residues(tokens):
 
 
 @torch.inference_mode()
-def encode_residues(sequences, dense, encoder=None, *, as_index=False):
+def encode_residues(sequences, dense, encoder=None, *, as_index=False, pooled_out=None):
+    """Encode normalized residues and optionally write pooled vectors in input order."""
     if encoder is None:
         encoder = load_encoder()
     tokenizer, model = encoder
@@ -56,6 +57,7 @@ def encode_residues(sequences, dense, encoder=None, *, as_index=False):
     offsets = np.cumsum([0] + [min(len(seq), 1022) for seq in sequences])
     gallery = None
     pooled_cosines = []
+    pooled_batches = []
     order = np.argsort([len(s) for s in sequences])
     for start in range(0, len(order), 16):
         batch = order[start:start + 16]
@@ -80,12 +82,17 @@ def encode_residues(sequences, dense, encoder=None, *, as_index=False):
         mask = inputs["attention_mask"].bool()
         pooled = (hidden.float() * mask.unsqueeze(-1)).sum(1) / mask.sum(1)[:, None]
         expected = torch.from_numpy(dense[batch]).to("cuda")
-        pooled_cosines.extend(F.cosine_similarity(pooled, expected).tolist())
+        pooled_cosines.append(F.cosine_similarity(pooled, expected))
+        if pooled_out is not None:
+            pooled_batches.append(pooled)
         for j, (index, seq) in enumerate(zip(batch, seqs)):
             F.normalize(hidden[j, 1:1 + len(seq)].float(), dim=1, out=rows[index])
-    if np.median(pooled_cosines) < .99:
-        raise RuntimeError(f"Re-encoded pooled vectors disagree: median cosine {np.median(pooled_cosines)}")
-    check = {"min": min(pooled_cosines), "median": float(np.median(pooled_cosines))}
+    pooled_cosines = torch.cat(pooled_cosines).cpu().numpy()
+    check = {"min": float(pooled_cosines.min()), "median": float(np.median(pooled_cosines))}
+    if check["median"] < .99:
+        raise RuntimeError(f"Re-encoded pooled vectors disagree: median cosine {check['median']}")
+    if pooled_out is not None:
+        pooled_out[order] = torch.cat(pooled_batches).cpu().numpy()
     return (gallery if as_index else rows), check
 
 

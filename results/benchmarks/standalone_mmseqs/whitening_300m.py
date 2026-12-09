@@ -17,11 +17,18 @@ import torch
 import torch.nn.functional as F
 
 sys.path.insert(0, str(Path.cwd()))
+from rerank_300m import (
+    ARCHIVE,
+    CHECKPOINT,
+    encode_residues,
+    load_encoder,
+    score_candidates,
+)
+from residue_whitening import save_transform, whiten_residues
+
 from bootstrap_ci import boot_ci
 from iclr_rebuttal.analyze import fit_transform, rank_cos
 from iclr_rebuttal.replay_inputs import pfam_exclusions, read_inputs
-from rerank_300m import ARCHIVE, CHECKPOINT, encode_residues, load_encoder, score_candidates
-from residue_whitening import save_transform, whiten_residues
 
 ARM = "protsent_esmc_300m"
 N_RESIDUE_FIT = 3000

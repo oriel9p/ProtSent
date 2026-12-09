@@ -15,10 +15,16 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn.functional as F
-
 from rerank_300m import (
-    ARCHIVE, CHECKPOINT, SCOPE_DIGEST, ResidueIndex, encode_residues, load_encoder,
-    per_query_metrics, rerank, score_candidates,
+    ARCHIVE,
+    CHECKPOINT,
+    SCOPE_DIGEST,
+    ResidueIndex,
+    encode_residues,
+    load_encoder,
+    per_query_metrics,
+    rerank,
+    score_candidates,
 )
 
 
