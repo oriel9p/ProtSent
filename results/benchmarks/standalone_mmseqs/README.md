@@ -24,6 +24,18 @@ Table 2 of the paper reports 79.7% family R@1 and 0.769 MAP for pooled ProtSent-
 
 The paper's CATH table reports 62.7% superfamily accuracy for pooled ProtSent-150M. The 300M reranker reaches 78.0%. The table has no fine-tuned 300M row, so the paired control is the archived 300M checkpoint with the same cosine shortlist. It reached 72.0% before reranking. [Paper Table 4](https://arxiv.org/html/2605.06830v2#S5.T4) · [CATH per-query results](cath_rerank.json)
 
+## Matched 300M backbones
+
+Each ESM-C checkpoint retrieved its own top 30 with raw pooled cosine. We encoded residues from that checkpoint and fit its whitening transform on the same 3,000 filtered Pfam domains. Each model used the same SCOPe queries, scoring code and shortlist depth. [Matched evaluation](matched_300m.py) · [Per-query results](matched_300m_per_query.npz)
+
+| Checkpoint | Pooled family MAP | Raw MaxSim family MAP | Whitened MaxSim family MAP | Whitened MaxSim remote MAP |
+|---|---:|---:|---:|---:|
+| Frozen ESM-C-300M | 0.221 | 0.294 | 0.321 | 0.169 |
+| ISM-C-300M | 0.273 | 0.353 | 0.379 | 0.243 |
+| ProtSent-ESMC-300M | 0.768 | 0.793 | **0.798** | **0.616** |
+
+Giving all three rerankers the exact same ProtSent shortlist reduces the gap. ProtSent still leads whitened frozen ESM-C by 0.050 family MAP (95% paired interval 0.041 to 0.059) and ISM-C by 0.084 (0.073 to 0.094). Most of the end-to-end advantage comes from retrieving better candidates, and the residue embeddings add a separate gain once candidates are fixed. Use a separate Python process per checkpoint because their FastPLMs runtime versions differ. [Paired results](matched_300m.json)
+
 ## Where whitening helps
 
 We varied the pooled shortlist and the residue scorer independently at a fixed depth of 30. Pooled whitening used 49,055 Pfam domains. Residue whitening used 3,000 domains remaining after the archived identity exclusions. MaxSim used unit-length vectors before and after whitening. For remote superfamily retrieval, we removed all same-family targets before selecting candidates. This left 1,660 queries with an eligible target. [Experiment](whitening_300m.py) · [Per-query results](whitening_per_query.npz)
@@ -59,6 +71,10 @@ Packing target residues contiguously also sped up the original FP32 reranker. On
 
 ## Next training comparison
 
+**Compact MaxSim pilot.** We froze the 300M backbone and trained a 128-dimensional residue projection for 400 steps on pairs from different Pfam families within the same clan. There were 2,903 domains from 562 clans. The domains passed the archived SCOPe and CATH query identity exclusions and were separate from the whitening fit. Each contrastive batch drew twelve distinct clans. We kept the raw pooled shortlist and MaxSim evaluation fixed.
+
+Training raised other-family superfamily MAP from 0.599 to 0.604 (+0.0053, paired 95% interval +0.0036 to +0.0071) compared with the same 128-dimensional PCA initialization. Family MAP was unresolved. Full-width whitened FP16 still reached 0.616 remote MAP and 0.798 family MAP. Keep full width for accuracy. The compact head is useful when residue storage requires 128 dimensions. [Training script](train_compact_maxsim.py) · [Paired results](compact_maxsim.json)
+
 ProtoCol is the closest published sequence-only method. It trains a 128-dimensional residue projection and uses MaxSim. Its SCOPe results use a different superfamily split and gallery. The authors provide training code, with no linked trained checkpoint for a direct comparison. For multidomain proteins, DCTdomain searches compact per-domain fingerprints. Only eight eligible queries here exceed 512 residues. [ProtoCol paper](https://arxiv.org/html/2605.29158v1) · [ProtoCol implementation](https://github.com/gabriellecohn/ProtoCol) · [DCTdomain paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC11529836/)
 
 **Local matches.** To retain one-vector search, train the pooled 300M encoder to predict the score gap its residue scorer assigns to two candidates. Generate candidate lists and teacher scores on training families, normalize the summed MaxSim score by query length, and use Sentence Transformers’ existing margin regression loss with cosine similarity. Compare this continuation with the current loss from the same checkpoint and at the same token budget. Choose settings on training-side validation. On an independent family-disjoint evaluation, report paired family R@1 and MAP against both the original encoder and all-pairs MMseqs2, including the strong-alignment subgroup. [MarginMSELoss](https://www.sbert.net/docs/package_reference/sentence_transformer/losses.html#marginmseloss)
@@ -81,6 +97,17 @@ Run `python "$bench/rerank_300m.py"` on a GPU with the checkpoint available to r
 If the weights have moved, set `PROTSENT_MODEL_DIR` to the directory containing `protsent_esmc_300m_v2/final`. To time the selected configuration, run `python "$bench/time_rerank_300m.py" --transform "$work/transform.npz" --out "$work/timing.json"`. For indexed MMseqs2, run `python "$bench/mmseqs_timing.py" --gpu > "$work/mmseqs.json"` from an allocation with eight CPU threads and one compatible GPU. Omit `--gpu` for the CPU search.
 
 Run `python "$bench/encoder_precision.py" --out "$work/precision.json"` to compare FP32 and BF16 query encoding on the same gallery.
+
+To compare the three 300M checkpoints, run the following. Each invocation loads one FastPLMs runtime.
+
+```bash
+for arm in esmc_300m ismc_300m protsent_esmc_300m; do
+  python "$bench/matched_300m.py" --arm "$arm" --out "$work/matched"
+done
+python "$bench/matched_300m.py" --out "$work/matched"
+```
+
+Run `python "$bench/train_compact_maxsim.py" --out "$work/compact"` to replay the head training. Pass `--pfam` if the original Pfam parquet has moved.
 
 The following command reproduces the single-pass all-pairs search. Use `--num-iterations 3` for iterative profiles. For the three-iteration prefiltered run, omit `--prefilter-mode` and use `-s 7.5 -e 10`. The original single-pass run used `--max-seqs 300`. The MMseqs2 revision and exact all-pairs options are in [comparison.json](comparison.json). [MMseqs2 user guide](https://www.mmseqs.com/latest/userguide.pdf#page=23)
 

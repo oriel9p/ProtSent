@@ -1,0 +1,343 @@
+{
+  "encoders": {
+    "esmc_300m": {
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "pooled_cosine": {
+        "min": 0.9999996423721313,
+        "median": 1.0
+      }
+    },
+    "ismc_300m": {
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "pooled_cosine": {
+        "min": 0.9999997615814209,
+        "median": 1.0
+      }
+    },
+    "protsent_esmc_300m": {
+      "gpu": "NVIDIA A100-SXM4-80GB",
+      "pooled_cosine": {
+        "min": 0.9999998211860657,
+        "median": 1.0
+      }
+    }
+  },
+  "residue_fit_domains": 3000,
+  "top_k": 30,
+  "means": {
+    "family|esmc_300m|own|pooled|hit1": 0.37152982870643825,
+    "family|esmc_300m|own|pooled|ap": 0.22063754945976383,
+    "family|esmc_300m|own|raw|hit1": 0.5002953337271117,
+    "family|esmc_300m|own|raw|ap": 0.2942288255608224,
+    "family|esmc_300m|own|white_fp16|hit1": 0.5658594211458948,
+    "family|esmc_300m|own|white_fp16|ap": 0.3207818944840733,
+    "family|esmc_300m|protsent|pooled|hit1": 0.7950383933845245,
+    "family|esmc_300m|protsent|pooled|ap": 0.7684897217601324,
+    "family|esmc_300m|protsent|raw|hit1": 0.6763142350856468,
+    "family|esmc_300m|protsent|raw|ap": 0.6312786504267425,
+    "family|esmc_300m|protsent|white_fp16|hit1": 0.7796810395747195,
+    "family|esmc_300m|protsent|white_fp16|ap": 0.7478440404867169,
+    "other_family|esmc_300m|own|pooled|hit1": 0.2963855421686747,
+    "other_family|esmc_300m|own|pooled|ap": 0.12065425533983681,
+    "other_family|esmc_300m|own|raw|hit1": 0.39036144578313253,
+    "other_family|esmc_300m|own|raw|ap": 0.15190948424251158,
+    "other_family|esmc_300m|own|white_fp16|hit1": 0.5283132530120482,
+    "other_family|esmc_300m|own|white_fp16|ap": 0.16861765987855287,
+    "other_family|esmc_300m|protsent|pooled|hit1": 0.7927710843373494,
+    "other_family|esmc_300m|protsent|pooled|ap": 0.5875336383504006,
+    "other_family|esmc_300m|protsent|raw|hit1": 0.6536144578313253,
+    "other_family|esmc_300m|protsent|raw|ap": 0.49760675672093085,
+    "other_family|esmc_300m|protsent|white_fp16|hit1": 0.7481927710843373,
+    "other_family|esmc_300m|protsent|white_fp16|ap": 0.5623726790211095,
+    "family|ismc_300m|own|pooled|hit1": 0.43118724158298877,
+    "family|ismc_300m|own|pooled|ap": 0.27327688124232674,
+    "family|ismc_300m|own|raw|hit1": 0.5741287655050207,
+    "family|ismc_300m|own|raw|ap": 0.353089200136628,
+    "family|ismc_300m|own|white_fp16|hit1": 0.6101594802126403,
+    "family|ismc_300m|own|white_fp16|ap": 0.3789062269748182,
+    "family|ismc_300m|protsent|pooled|hit1": 0.7950383933845245,
+    "family|ismc_300m|protsent|pooled|ap": 0.7684897217601324,
+    "family|ismc_300m|protsent|raw|hit1": 0.6721795629060838,
+    "family|ismc_300m|protsent|raw|ap": 0.598056845727233,
+    "family|ismc_300m|protsent|white_fp16|hit1": 0.7631423508564678,
+    "family|ismc_300m|protsent|white_fp16|ap": 0.7140319356736966,
+    "other_family|ismc_300m|own|pooled|hit1": 0.42048192771084336,
+    "other_family|ismc_300m|own|pooled|ap": 0.18517159051797175,
+    "other_family|ismc_300m|own|raw|hit1": 0.5156626506024097,
+    "other_family|ismc_300m|own|raw|ap": 0.21359192745622288,
+    "other_family|ismc_300m|own|white_fp16|hit1": 0.6337349397590362,
+    "other_family|ismc_300m|own|white_fp16|ap": 0.24347296414524497,
+    "other_family|ismc_300m|protsent|pooled|hit1": 0.7927710843373494,
+    "other_family|ismc_300m|protsent|pooled|ap": 0.5875336383504006,
+    "other_family|ismc_300m|protsent|raw|hit1": 0.6740963855421687,
+    "other_family|ismc_300m|protsent|raw|ap": 0.5008077567493256,
+    "other_family|ismc_300m|protsent|white_fp16|hit1": 0.7608433734939759,
+    "other_family|ismc_300m|protsent|white_fp16|ap": 0.5519264438977243,
+    "family|protsent_esmc_300m|own|pooled|hit1": 0.7950383933845245,
+    "family|protsent_esmc_300m|own|pooled|ap": 0.7684897217601324,
+    "family|protsent_esmc_300m|own|raw|hit1": 0.8151210868281158,
+    "family|protsent_esmc_300m|own|raw|ap": 0.7926085752770048,
+    "family|protsent_esmc_300m|own|white_fp16|hit1": 0.8216184288245718,
+    "family|protsent_esmc_300m|own|white_fp16|ap": 0.7977606956454918,
+    "family|protsent_esmc_300m|protsent|pooled|hit1": 0.7950383933845245,
+    "family|protsent_esmc_300m|protsent|pooled|ap": 0.7684897217601324,
+    "family|protsent_esmc_300m|protsent|raw|hit1": 0.8151210868281158,
+    "family|protsent_esmc_300m|protsent|raw|ap": 0.7926085752770048,
+    "family|protsent_esmc_300m|protsent|white_fp16|hit1": 0.8216184288245718,
+    "family|protsent_esmc_300m|protsent|white_fp16|ap": 0.7977606956454918,
+    "other_family|protsent_esmc_300m|own|pooled|hit1": 0.7927710843373494,
+    "other_family|protsent_esmc_300m|own|pooled|ap": 0.5875336383504006,
+    "other_family|protsent_esmc_300m|own|raw|hit1": 0.8198795180722892,
+    "other_family|protsent_esmc_300m|own|raw|ap": 0.6097684342317743,
+    "other_family|protsent_esmc_300m|own|white_fp16|hit1": 0.8331325301204819,
+    "other_family|protsent_esmc_300m|own|white_fp16|ap": 0.6163717610922753,
+    "other_family|protsent_esmc_300m|protsent|pooled|hit1": 0.7927710843373494,
+    "other_family|protsent_esmc_300m|protsent|pooled|ap": 0.5875336383504006,
+    "other_family|protsent_esmc_300m|protsent|raw|hit1": 0.8198795180722892,
+    "other_family|protsent_esmc_300m|protsent|raw|ap": 0.6097684342317743,
+    "other_family|protsent_esmc_300m|protsent|white_fp16|hit1": 0.8331325301204819,
+    "other_family|protsent_esmc_300m|protsent|white_fp16|ap": 0.6163717610922753
+  },
+  "protsent_minus_arm": {
+    "family|esmc_300m|own|pooled|hit1": [
+      0.42350856467808623,
+      0.3963378617838157,
+      0.4500886001181335
+    ],
+    "family|esmc_300m|own|pooled|ap": [
+      0.5478521723003686,
+      0.5312848175819889,
+      0.564245813784218
+    ],
+    "family|esmc_300m|own|raw|hit1": [
+      0.31482575310100414,
+      0.28942705256940343,
+      0.3408151210868281
+    ],
+    "family|esmc_300m|own|raw|ap": [
+      0.49837974971618243,
+      0.48118684061233785,
+      0.5156633219173047
+    ],
+    "family|esmc_300m|own|white_fp16|hit1": [
+      0.25575900767867693,
+      0.2303603071470762,
+      0.2805670407560543
+    ],
+    "family|esmc_300m|own|white_fp16|ap": [
+      0.4769788011614185,
+      0.4591718545405743,
+      0.49465790671876725
+    ],
+    "family|esmc_300m|protsent|pooled|hit1": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "family|esmc_300m|protsent|pooled|ap": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "family|esmc_300m|protsent|raw|hit1": [
+      0.13880685174246898,
+      0.11754282339043119,
+      0.16066154754873008
+    ],
+    "family|esmc_300m|protsent|raw|ap": [
+      0.1613299248502624,
+      0.14876354318394455,
+      0.1744766027908556
+    ],
+    "family|esmc_300m|protsent|white_fp16|hit1": [
+      0.04193738924985233,
+      0.02598936798582398,
+      0.05847607796810396
+    ],
+    "family|esmc_300m|protsent|white_fp16|ap": [
+      0.04991665515877487,
+      0.04154590885329209,
+      0.05856339942932442
+    ],
+    "other_family|esmc_300m|own|pooled|hit1": [
+      0.4963855421686747,
+      0.4716867469879518,
+      0.5216867469879518
+    ],
+    "other_family|esmc_300m|own|pooled|ap": [
+      0.4668793830105638,
+      0.45210386808994263,
+      0.48167627436067084
+    ],
+    "other_family|esmc_300m|own|raw|hit1": [
+      0.4295180722891566,
+      0.405421686746988,
+      0.45481927710843373
+    ],
+    "other_family|esmc_300m|own|raw|ap": [
+      0.4578589499892627,
+      0.443204383990737,
+      0.47249450374435703
+    ],
+    "other_family|esmc_300m|own|white_fp16|hit1": [
+      0.30481927710843376,
+      0.2825301204819277,
+      0.3289156626506024
+    ],
+    "other_family|esmc_300m|own|white_fp16|ap": [
+      0.4477541012137225,
+      0.4330122868074003,
+      0.4624291393796195
+    ],
+    "other_family|esmc_300m|protsent|pooled|hit1": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "other_family|esmc_300m|protsent|pooled|ap": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "other_family|esmc_300m|protsent|raw|hit1": [
+      0.16626506024096385,
+      0.14576807228915664,
+      0.18795180722891566
+    ],
+    "other_family|esmc_300m|protsent|raw|ap": [
+      0.11216167751084342,
+      0.10281161898893323,
+      0.12197307068947262
+    ],
+    "other_family|esmc_300m|protsent|white_fp16|hit1": [
+      0.08493975903614458,
+      0.06867469879518072,
+      0.10180722891566266
+    ],
+    "other_family|esmc_300m|protsent|white_fp16|ap": [
+      0.0539990820711658,
+      0.04735670256555302,
+      0.06102041623179215
+    ],
+    "family|ismc_300m|own|pooled|hit1": [
+      0.3638511518015357,
+      0.3360897814530419,
+      0.39102185469580625
+    ],
+    "family|ismc_300m|own|pooled|ap": [
+      0.49521284051780573,
+      0.47797109602908694,
+      0.5125071682463554
+    ],
+    "family|ismc_300m|own|raw|hit1": [
+      0.2409923213230951,
+      0.21677495569994093,
+      0.26520968694624925
+    ],
+    "family|ismc_300m|own|raw|ap": [
+      0.4395193751403769,
+      0.42196312158913624,
+      0.45657015540227924
+    ],
+    "family|ismc_300m|own|white_fp16|hit1": [
+      0.21145894861193149,
+      0.1878322504430006,
+      0.23508564678086238
+    ],
+    "family|ismc_300m|own|white_fp16|ap": [
+      0.4188544686706736,
+      0.4011658090277002,
+      0.43616582056201886
+    ],
+    "family|ismc_300m|protsent|pooled|hit1": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "family|ismc_300m|protsent|pooled|ap": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "family|ismc_300m|protsent|raw|hit1": [
+      0.14294152392203188,
+      0.12108682811577082,
+      0.16479621972829298
+    ],
+    "family|ismc_300m|protsent|raw|ap": [
+      0.19455172954977185,
+      0.1802856788924479,
+      0.20889690797781968
+    ],
+    "family|ismc_300m|protsent|white_fp16|hit1": [
+      0.05847607796810396,
+      0.040756054341405785,
+      0.07619610159480213
+    ],
+    "family|ismc_300m|protsent|white_fp16|ap": [
+      0.08372875997179519,
+      0.07303964224324691,
+      0.09452431974758094
+    ],
+    "other_family|ismc_300m|own|pooled|hit1": [
+      0.372289156626506,
+      0.3469879518072289,
+      0.39819277108433737
+    ],
+    "other_family|ismc_300m|own|pooled|ap": [
+      0.4023620478324289,
+      0.38782317586366466,
+      0.4171423091380394
+    ],
+    "other_family|ismc_300m|own|raw|hit1": [
+      0.3042168674698795,
+      0.28072289156626506,
+      0.32831325301204817
+    ],
+    "other_family|ismc_300m|own|raw|ap": [
+      0.3961765067755514,
+      0.3815550226690028,
+      0.41091972807170535
+    ],
+    "other_family|ismc_300m|own|white_fp16|hit1": [
+      0.19939759036144578,
+      0.17771084337349397,
+      0.22108433734939759
+    ],
+    "other_family|ismc_300m|own|white_fp16|ap": [
+      0.3728987969470303,
+      0.3579856672833073,
+      0.3879087618434348
+    ],
+    "other_family|ismc_300m|protsent|pooled|hit1": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "other_family|ismc_300m|protsent|pooled|ap": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "other_family|ismc_300m|protsent|raw|hit1": [
+      0.14578313253012049,
+      0.12590361445783133,
+      0.16626506024096385
+    ],
+    "other_family|ismc_300m|protsent|raw|ap": [
+      0.10896067748244873,
+      0.09902899740391424,
+      0.11961180114815181
+    ],
+    "other_family|ismc_300m|protsent|white_fp16|hit1": [
+      0.07228915662650602,
+      0.054819277108433734,
+      0.09036144578313253
+    ],
+    "other_family|ismc_300m|protsent|white_fp16|ap": [
+      0.06444531719455106,
+      0.05658160974650222,
+      0.07279675851551212
+    ]
+  }
+}

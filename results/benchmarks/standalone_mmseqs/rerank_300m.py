@@ -81,16 +81,19 @@ def encode_residues(sequences, dense, encoder=None, *, as_index=False, pooled_ou
             rows = gallery.rows()
         mask = inputs["attention_mask"].bool()
         pooled = (hidden.float() * mask.unsqueeze(-1)).sum(1) / mask.sum(1)[:, None]
-        expected = torch.from_numpy(dense[batch]).to("cuda")
-        pooled_cosines.append(F.cosine_similarity(pooled, expected))
+        if dense is not None:
+            expected = torch.from_numpy(dense[batch]).to("cuda")
+            pooled_cosines.append(F.cosine_similarity(pooled, expected))
         if pooled_out is not None:
             pooled_batches.append(pooled)
         for j, (index, seq) in enumerate(zip(batch, seqs)):
             F.normalize(hidden[j, 1:1 + len(seq)].float(), dim=1, out=rows[index])
-    pooled_cosines = torch.cat(pooled_cosines).cpu().numpy()
-    check = {"min": float(pooled_cosines.min()), "median": float(np.median(pooled_cosines))}
-    if check["median"] < .99:
-        raise RuntimeError(f"Re-encoded pooled vectors disagree: median cosine {check['median']}")
+    check = None
+    if pooled_cosines:
+        cosine = torch.cat(pooled_cosines).cpu().numpy()
+        check = {"min": float(cosine.min()), "median": float(np.median(cosine))}
+        if check["median"] < .99:
+            raise RuntimeError(f"Re-encoded pooled vectors disagree: median cosine {check['median']}")
     if pooled_out is not None:
         pooled_out[order] = torch.cat(pooled_batches).cpu().numpy()
     return (gallery if as_index else rows), check
