@@ -26,6 +26,7 @@ from bootstrap_ci import boot_ci
 ROOT = Path(__file__).parent
 BENCH = ROOT / "results" / "benchmarks"
 ICLR = ROOT / "results" / "iclr_rebuttal"
+MAXSIM = BENCH / "standalone_mmseqs"
 MMSEQS = "MMseqs2 (-s 7.5)"
 STRICT_ALIGNMENTS = {
     MMSEQS: ICLR / "mmseqs_scope" / "mmseqs_strict.npz",
@@ -52,6 +53,8 @@ ARMS = [
 ]
 
 RETRIEVAL_TASK = "SCOPe-40 Structural Retrieval"
+REMOTE_TASK = "SCOPe-40 Superfamily Retrieval (different family)"
+CATH_TASK = "CATH-EAT Superfamily Transfer"
 # Three tasks have an undefined one-vs-rest AUC because a test-split class is
 # absent from train; published tallies cover the other 20 and report these
 # separately (CLAUDE.md).
@@ -189,6 +192,37 @@ def ci_rows() -> list[dict]:
     return out
 
 
+def post_submission_rows() -> list[dict]:
+    """Later reranking experiments, with the paper's pooled rows kept in retrieval_rows."""
+    matched = json.loads((MAXSIM / "matched_300m.json").read_text())["means"]
+    compact = json.loads((MAXSIM / "compact_maxsim.json").read_text())["metrics"]
+    cath = json.loads((MAXSIM / "cath_rerank.json").read_text())
+    mmseqs = json.loads((MAXSIM / "mmseqs_timing.json").read_text())["gpu"]["family"]
+    rows = []
+    for level, task in (("family", RETRIEVAL_TASK), ("other_family", REMOTE_TASK)):
+        for key, metric in (("hit1", "R@1"), ("ap", "MAP")):
+            for arm, label in (("esmc_300m", "Frozen ESM-C-300M"),
+                               ("ismc_300m", "ISM-C-300M"),
+                               ("protsent_esmc_300m", "ProtSent-ESMC-300M")):
+                scores = matched[f"{level}|{arm}|own|white_fp16|{key}"]
+                rows.append({"model": label + " + whitened MaxSim", "task": task,
+                             "metric": metric, "value": scores, "source": "matched_300m.json"})
+            for arm, label in (("pca128", "128D PCA MaxSim"), ("trained128", "128D trained MaxSim")):
+                rows.append({"model": "ProtSent-ESMC-300M + " + label, "task": task,
+                             "metric": metric, "value": compact[f"{level}|{key}"]["means"][arm],
+                             "source": "compact_maxsim.json"})
+            if level == "family":
+                rows.append({"model": "Indexed GPU MMseqs2", "task": task, "metric": metric,
+                             "value": mmseqs[key], "source": "mmseqs_timing.json", "scale": "n/a"})
+    for arm, label in (("pooled_cosine", "pooled cosine"), ("white_fp16", "whitened MaxSim")):
+        rows.append({"model": "ProtSent-ESMC-300M + " + label, "task": CATH_TASK, "metric": "Accuracy",
+                     "value": cath["number_correct"][arm] / cath["n_queries"], "source": "cath_rerank.json"})
+    for row in rows:
+        row.setdefault("scale", "300M")
+        row["source"] = f"benchmarks/standalone_mmseqs/{row['source']}"
+    return rows
+
+
 def strict_ci_rows() -> list[dict]:
     """Pair raw pooled ProtSent-V2 with each alignment method in ICLR query order."""
     rows = []
@@ -223,7 +257,7 @@ def _md(df: pd.DataFrame, index_names: list[str]) -> str:
     return "\n".join(rows)
 
 
-def render(suite: pd.DataFrame, retrieval: pd.DataFrame, cis: pd.DataFrame) -> str:
+def render(suite: pd.DataFrame, retrieval: pd.DataFrame, cis: pd.DataFrame, post_submission: pd.DataFrame) -> str:
     lines = [
         "# ProtSent benchmark results",
         "",
@@ -254,6 +288,19 @@ def render(suite: pd.DataFrame, retrieval: pd.DataFrame, cis: pd.DataFrame) -> s
         index=["scale", "model"], columns="metric", values="value"
     ).reindex(columns=["R@1", "R@10", "R@30", "MAP"])
     lines += [_md(piv.round(4), ["scale", "model"]), ""]
+
+    lines += ["## Post-submission 300M MaxSim benchmarks", "",
+              "For SCOPe, the 300M checkpoints retrieve 30 candidates by pooled cosine and rerank with residue MaxSim.",
+              "The 128D rows compare PCA and one trained projection on the same ProtSent shortlist.",
+              "Remote SCOPe retrieval excludes same-family targets before choosing candidates.",
+              "[Paired comparisons and replay commands](benchmarks/standalone_mmseqs/README.md)", ""]
+    for task, title in ((RETRIEVAL_TASK, "SCOPe-40 family"),
+                        (REMOTE_TASK, "SCOPe-40 superfamily outside the query's family"),
+                        (CATH_TASK, "CATH-EAT superfamily")):
+        rows = post_submission[post_submission.task == task]
+        table = rows.pivot(index="model", columns="metric", values="value")
+        table = table[["R@1", "MAP"]] if task != CATH_TASK else table
+        lines += [f"### {title}", "", _md(table.round(4), ["model"]), ""]
 
     lines += ["## ICLR paired alignment comparisons", "",
               "The ICLR runs rescored pooled ProtSent-V2 on the same eligible queries as each",
@@ -287,12 +334,23 @@ def selfcheck() -> int:
     retrieval = pd.DataFrame(retrieval_rows())
     for model, path in STRICT_ALIGNMENTS.items():
         summary = json.loads(path.with_name("summary.json").read_text())
-        expected = summary["strict"] if "strict" in summary else summary
+        expected = summary.get("strict", summary)
         actual = retrieval[retrieval.model == model].set_index("metric").value.to_dict()
         assert actual == {name: round(expected[key], 4) for key, name in RETRIEVAL_METRICS.items()}
     suite = pd.DataFrame(suite_rows())
     assert not suite.empty, "no suite rows"
     assert suite.value.between(-1, 1).all(), "metric outside [-1, 1]"
+    post_submission = pd.DataFrame(post_submission_rows())
+    assert post_submission.value.between(0, 1).all()
+    assert not post_submission.duplicated(["task", "model", "metric"]).any()
+    with np.load(MAXSIM / "matched_300m_per_query.npz") as scores:
+        for level, task in (("family", RETRIEVAL_TASK), ("other_family", REMOTE_TASK)):
+            rows = post_submission[(post_submission.task == task)
+                                   & (post_submission.model == "ProtSent-ESMC-300M + whitened MaxSim")]
+            eligible = scores[f"{level}|eligible"]
+            for key, metric in (("hit1", "R@1"), ("ap", "MAP")):
+                expected = scores[f"{level}|protsent_esmc_300m|own|white_fp16|{key}"][eligible].mean()
+                np.testing.assert_allclose(rows.loc[rows.metric == metric, "value"].item(), expected)
     print(f"selfcheck ok: {len(suite)} suite rows, {len(retrieval)} retrieval rows")
     return 0
 
@@ -307,17 +365,20 @@ def main() -> int:
     suite = pd.DataFrame(suite_rows())
     retrieval = pd.DataFrame(retrieval_rows())
     cis = pd.DataFrame(ci_rows())
+    post_submission = pd.DataFrame(post_submission_rows())
+    markdown = render(suite, retrieval, cis, post_submission)
 
     out_csv = ROOT / "results" / "RESULTS.csv"
     long = pd.concat(
         [
             suite.assign(kind="suite"),
             retrieval.assign(kind="retrieval", probe="n/a", task=RETRIEVAL_TASK),
+            post_submission.assign(kind="post_submission", probe="n/a"),
         ],
         ignore_index=True,
     )
     long.to_csv(out_csv, index=False)
-    (ROOT / "results" / "RESULTS.md").write_text(render(suite, retrieval, cis) + "\n")
+    (ROOT / "results" / "RESULTS.md").write_text(markdown + "\n")
     print(f"wrote {out_csv} ({len(long)} rows) and results/RESULTS.md")
     return 0
 

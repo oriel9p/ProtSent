@@ -39,6 +39,41 @@ query contributes to the mean, including queries without a hit.
 | n/a | HMMER (phmmer, filters off) | 0.7525 | 0.8978 | 0.9232 | 0.5998 |
 | n/a | MMseqs2 (-s 7.5) | 0.6562 | 0.7348 | 0.7354 | 0.4044 |
 
+## Post-submission 300M MaxSim benchmarks
+
+For SCOPe, the 300M checkpoints retrieve 30 candidates by pooled cosine and rerank with residue MaxSim.
+The 128D rows compare PCA and one trained projection on the same ProtSent shortlist.
+Remote SCOPe retrieval excludes same-family targets before choosing candidates.
+[Paired comparisons and replay commands](benchmarks/standalone_mmseqs/README.md)
+
+### SCOPe-40 family
+
+| model | R@1 | MAP |
+|---|---:|---:|
+| Frozen ESM-C-300M + whitened MaxSim | 0.5659 | 0.3208 |
+| ISM-C-300M + whitened MaxSim | 0.6102 | 0.3789 |
+| Indexed GPU MMseqs2 | 0.7389 | 0.5533 |
+| ProtSent-ESMC-300M + 128D PCA MaxSim | 0.8133 | 0.7853 |
+| ProtSent-ESMC-300M + 128D trained MaxSim | 0.8098 | 0.7862 |
+| ProtSent-ESMC-300M + whitened MaxSim | 0.8216 | 0.7978 |
+
+### SCOPe-40 superfamily outside the query's family
+
+| model | R@1 | MAP |
+|---|---:|---:|
+| Frozen ESM-C-300M + whitened MaxSim | 0.5283 | 0.1686 |
+| ISM-C-300M + whitened MaxSim | 0.6337 | 0.2435 |
+| ProtSent-ESMC-300M + 128D PCA MaxSim | 0.8018 | 0.5989 |
+| ProtSent-ESMC-300M + 128D trained MaxSim | 0.8096 | 0.6042 |
+| ProtSent-ESMC-300M + whitened MaxSim | 0.8331 | 0.6164 |
+
+### CATH-EAT superfamily
+
+| model | Accuracy |
+|---|---:|
+| ProtSent-ESMC-300M + pooled cosine | 0.7200 |
+| ProtSent-ESMC-300M + whitened MaxSim | 0.7800 |
+
 ## ICLR paired alignment comparisons
 
 The ICLR runs rescored pooled ProtSent-V2 on the same eligible queries as each

@@ -2,7 +2,7 @@
 
 The [submitted paper](https://openreview.net/pdf?id=1c3pKiIRXP) and [author responses](https://openreview.net/forum?id=1c3pKiIRXP) record what reviewers saw. This directory holds the November rebuttal measurements. The study compares ProtSent-V2-35M, ProtSent-V2-150M and ProtSent-ESMC-300M-V2 against their frozen backbones. Checkpoint locations and training corpora are in the [run inventory](../../RUNS.md).
 
-The later 300M MaxSim experiments use the same checkpoint and archived inputs. Their results are reported in the [standalone search benchmark](../benchmarks/standalone_mmseqs/README.md).
+The later 300M MaxSim experiments use the same checkpoint and archived inputs. See the [post-submission tables](../RESULTS.md#post-submission-300m-maxsim-benchmarks) for the current scores and the [standalone search benchmark](../benchmarks/standalone_mmseqs/README.md) for paired comparisons and replay commands.
 
 Whitening a frozen ESM-2 150M backbone recovers enough of the SCOPe-40 family retrieval gain that the paired Recall@1 interval includes zero. ProtSent still leads its whitened base at 35M and on ESM-C. The comparison uses a held-out Pfam fit and counts the 1,693 queries with a family relative in the gallery. [Paired results under `paired_scope`](analysis/analysis.json)
 

@@ -607,3 +607,27 @@ MMseqs2 (-s 7.5),n/a,n/a,SCOPe-40 Structural Retrieval,MAP,0.4044,,retrieval,icl
 "HMMER (phmmer, filters off)",n/a,n/a,SCOPe-40 Structural Retrieval,R@10,0.8978,,retrieval,iclr_rebuttal/phmmer/phmmer_filters_off_strict.npz
 "HMMER (phmmer, filters off)",n/a,n/a,SCOPe-40 Structural Retrieval,R@30,0.9232,,retrieval,iclr_rebuttal/phmmer/phmmer_filters_off_strict.npz
 "HMMER (phmmer, filters off)",n/a,n/a,SCOPe-40 Structural Retrieval,MAP,0.5998,,retrieval,iclr_rebuttal/phmmer/phmmer_filters_off_strict.npz
+Frozen ESM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,R@1,0.5658594211458948,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ISM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,R@1,0.6101594802126403,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + whitened MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,R@1,0.8216184288245718,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + 128D PCA MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,R@1,0.813349084465446,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+ProtSent-ESMC-300M + 128D trained MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,R@1,0.8098050797401063,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+Indexed GPU MMseqs2,n/a,n/a,SCOPe-40 Structural Retrieval,R@1,0.7389249852333136,,post_submission,benchmarks/standalone_mmseqs/mmseqs_timing.json
+Frozen ESM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,MAP,0.3207818944840733,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ISM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,MAP,0.3789062269748182,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + whitened MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,MAP,0.7977606956454918,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + 128D PCA MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,MAP,0.7853025420740488,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+ProtSent-ESMC-300M + 128D trained MaxSim,300M,n/a,SCOPe-40 Structural Retrieval,MAP,0.7862097476621407,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+Indexed GPU MMseqs2,n/a,n/a,SCOPe-40 Structural Retrieval,MAP,0.5533282940615093,,post_submission,benchmarks/standalone_mmseqs/mmseqs_timing.json
+Frozen ESM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),R@1,0.5283132530120482,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ISM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),R@1,0.6337349397590362,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + whitened MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),R@1,0.8331325301204819,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + 128D PCA MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),R@1,0.8018072289156627,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+ProtSent-ESMC-300M + 128D trained MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),R@1,0.8096385542168675,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+Frozen ESM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),MAP,0.16861765987855287,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ISM-C-300M + whitened MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),MAP,0.24347296414524497,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + whitened MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),MAP,0.6163717610922753,,post_submission,benchmarks/standalone_mmseqs/matched_300m.json
+ProtSent-ESMC-300M + 128D PCA MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),MAP,0.5988924202236504,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+ProtSent-ESMC-300M + 128D trained MaxSim,300M,n/a,SCOPe-40 Superfamily Retrieval (different family),MAP,0.6041565017948457,,post_submission,benchmarks/standalone_mmseqs/compact_maxsim.json
+ProtSent-ESMC-300M + pooled cosine,300M,n/a,CATH-EAT Superfamily Transfer,Accuracy,0.72,,post_submission,benchmarks/standalone_mmseqs/cath_rerank.json
+ProtSent-ESMC-300M + whitened MaxSim,300M,n/a,CATH-EAT Superfamily Transfer,Accuracy,0.78,,post_submission,benchmarks/standalone_mmseqs/cath_rerank.json
