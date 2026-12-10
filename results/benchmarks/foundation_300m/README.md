@@ -55,7 +55,7 @@ In the first 16 of 32 AFDB buckets, 24,122 of 394,162 represented Foldseek group
 | Continue the selected arm | 62705 through cycle 672, 62684 through cycle 1,600, 62761 on available screened shards, 62685 on the full draw, 62686 anneal | `first-draw/`, `bulk-bridge/`, `bulk/`, `annealed/` |
 | Score stages and select the final checkpoint | 62687–62690 | `dev_eval/` and `selected.json` |
 | Score the locked checkpoint on SCOPe, solubility and SS3 | 62693 | `final_eval/results.json`, whitening transform and predictions |
-| Score frozen protein features on localization and temperature | 62710 | `transfer_eval/results.json` and per-protein predictions |
+| Score frozen protein features on localization and temperature, including raw versus whitened features of the selected checkpoint | 62710 | `transfer_eval/results.json`, per-protein predictions and fitted whitening transforms |
 
 Each stage saves the native ESM-C masked model, tokenizer, pooling configuration and training cursor. An optional `projection.safetensors` supplies the search readout. Copy the checkpoint directory to use it on another machine with this repository and the pinned runtime. Training resume also needs the immutable Parquet shards at their recorded paths. Weights and source corpora live on shared storage. Git holds the training and evaluation code, reference scores and run index.
 

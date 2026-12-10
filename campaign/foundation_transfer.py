@@ -22,12 +22,14 @@ from campaign.foundation_dev import (
 )
 from campaign.foundation_final import digest, load_models, locked_checkpoints
 from campaign.prepare_foundation_data import atomic_json, pinned_panel_sources
+from iclr_rebuttal.analyze import whitening_matrix
 
 # isort: split
 # foundation_dev selects the ProtBench implementation of this module.
 from protein_benchmark_suite import classification_metrics
 
 TEMPERATURE_TRAIN_PER_CLASS = 8192
+WHITENING_EIGENVALUE_FLOOR = 1e-5
 TASKS = ("subcellular_loc", "temperature_stability")
 
 
@@ -98,9 +100,7 @@ def embed_in_order(model, rows, batch_size):
     }
 
 
-def predict(model, train, test, batch_size):
-    a = embed_in_order(model, train, batch_size)
-    b = embed_in_order(model, test, batch_size)
+def predict(a, b):
     probe_type = "binary" if len(np.unique(a["labels"])) == 2 else "multiclass"
     clf = make_probe_model("linear", probe_type)
     clf.set_params(logisticregression__max_iter=1000).fit(a["features"], a["labels"])
@@ -205,14 +205,55 @@ def score(predictions):
     }
 
 
+def selected_whitening(train, test, raw, path):
+    fit = train["features"]
+    mean = fit.mean(axis=0, keepdims=True)
+    matrix = whitening_matrix(fit - mean, WHITENING_EIGENVALUE_FLOOR)
+    whitened = predict(
+        {**train, "features": (fit - mean) @ matrix},
+        {**test, "features": (test["features"] - mean) @ matrix},
+    )
+    paired = score({"selected": whitened, "raw": raw})
+    atomic_npz(
+        path,
+        {
+            "mean": mean,
+            "matrix": matrix,
+            **{key: whitened[key] for key in ("prediction", "probabilities")},
+        },
+    )
+    return {
+        "raw": paired["encoders"]["raw"],
+        "whitened": paired["encoders"]["selected"],
+        "whitened_minus_raw": paired["selected_minus"]["raw"],
+        "fit": {
+            "method": "full-rank PCA whitening",
+            "split": "task train",
+            "proteins": len(fit),
+            "ordered_sequence_hashes_sha256": digest(train["sequence_sha256"].tolist()),
+            "dimensions": matrix.shape[1],
+            "eigenvalue_floor": WHITENING_EIGENVALUE_FLOOR,
+        },
+        "predictions_and_transform": path.name,
+    }
+
+
 def evaluate(models, datasets, destination, batch_size):
     predictions = {task: {} for task in datasets}
+    whitening = {}
     for name, model in models:
         for task, (train, test) in datasets.items():
             print(
                 f"Scoring {task} with {name} on {len(test):,} test proteins", flush=True
             )
-            predictions[task][name] = predict(model, train, test, batch_size)
+            a = embed_in_order(model, train, batch_size)
+            b = embed_in_order(model, test, batch_size)
+            raw = predict(a, b)
+            predictions[task][name] = raw
+            if name == "selected":
+                whitening[task] = selected_whitening(
+                    a, b, raw, destination / f"{task}_selected_whitening.npz"
+                )
     summary = {}
     for task, by_model in predictions.items():
         base = by_model["selected"]
@@ -236,6 +277,10 @@ def evaluate(models, datasets, destination, batch_size):
             "train_proteins": len(train),
             "train_sha256": digest(train),
             "test_sha256": digest(test),
+            "selected_whitening": {
+                **whitening[task],
+                "prediction_order": f"{task}_predictions.npz",
+            },
         }
     return summary
 

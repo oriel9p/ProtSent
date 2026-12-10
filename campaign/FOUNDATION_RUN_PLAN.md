@@ -59,11 +59,15 @@ Bulk training can start on screened shards while preprocessing continues. Run th
 
 For the extended draw, bulk waits for the data audit to finish. On this cluster, `campaign.foundation_scale` can adjust the pending bulk and annealing requests to the largest available allocation of 2, 4, 6 or 7 B300s. A running stage keeps its allocation.
 
+To move a running stage to more GPUs, queue its replacement with an `afterany` dependency on the running job and point pending downstream jobs at the replacement before requesting a stop. Creating `.stop` in the active stage directory lets the trainer finish its current contrastive and masked updates and save the optimizer, data cursors and buffered examples together. Check the saved checkpoint in `status.json`. A resubmitted bulk or annealing job continues from the latest complete checkpoint. Annealing retains the learning-rate schedule set at the end of bulk training.
+
 ## Evaluation and artifacts
 
 The first final evaluation scores solubility on whole-protein features, secondary structure on frozen residue features, and SCOPe family retrieval using pooled cosine, raw MaxSim and whitened MaxSim. Whitening is fitted anew for each encoder on training-side Pfam domains. Both MaxSim variants use the same raw-pooled shortlist of 30 candidates per encoder. The comparison includes saved MMseqs2 rankings. A second GPU scores frozen protein features on the complete localization and temperature test splits using the same probes for all three encoders. The remaining ProtBench, CATH and DGEB panels are follow-up evaluations. The data preparer protects their named sequences up front. [Final evaluator](foundation_final.py) · [Global feature probes](foundation_transfer.py) · [Original 300M retrieval results](../results/benchmarks/standalone_mmseqs/README.md)
 
 For checkpoints with a learned search projection, the final evaluator also builds a 30-candidate shortlist from that vector. It reports candidate coverage for each list and paired retrieval scores against the same encoder's residue-mean shortlist. Both lists use the same residue embeddings and whitening fit.
+
+On localization and temperature, the locked checkpoint also gets a paired comparison of raw and whitened protein features. For each task, fit full-rank whitening on its training protein vectors without the labels, refit the same linear probe, and compare its predictions on the same test proteins. Both probes use vectors from one encoder pass per protein.
 
 The cluster run lives under `/storage/users/ddofer/protsent_foundation`. The `data` directory holds filtered Parquet shards, the protected sequences, and the input manifests. Each stage writes named checkpoints and a `status.json` with its step, token counts, stop reason and checkpoint path. The `dev_eval` directory holds feature predictions and digests for the compared panels. The final report is produced only for the checkpoint named by `selected.json`. Use `HF_HOME=/storage/models/hf_home` on this cluster and the pinned environment linked above.
 
