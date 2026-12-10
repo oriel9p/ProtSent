@@ -1,0 +1,35 @@
+\subsection{Nearest-neighbor transfer with residue reranking}
+
+We used the pooled cosine scores of ProtSent-ESMC-300M to select 30 training proteins for each test query. MaxSim scores each candidate by summing, over query residues, the cosine similarity to the closest candidate residue. We used the same full-width whitening transform for all tasks, fitted on residues from 3,000 Pfam domains. Both embedding methods score each class by the fraction of the three nearest neighbors in that class. For regression, we average their target values. The archived single-pass MMseqs2 baseline scores each class by its best alignment bit score and predicts regression values from its top hit.
+
+\begin{table}[htbp]
+\centering
+\caption{Test-set performance of the 300M checkpoint with pooled cosine and whitened residue MaxSim. The highest point estimate in each row is bold. The final column gives the MaxSim gain over pooled cosine and its paired 95\% interval from 2,000 query bootstrap draws. Dashes mark MMseqs2 runs with a different gallery or split.}
+\label{tab:protsent300-transfer}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+Task & Metric & MMseqs2 & Pooled & MaxSim & Gain [95\% interval] \\
+\midrule
+Binary localization & AUC & 0.683 & 0.900 & \textbf{0.906} & $+0.006\;[-0.003,+0.017]$ \\
+Cloning & $\rho$ & 0.171 & 0.378 & \textbf{0.383} & $+0.005\;[-0.011,+0.022]$ \\
+Catalytic efficiency & $\rho$ & 0.632 & 0.687 & \textbf{0.691} & $+0.003\;[-0.010,+0.017]$ \\
+Fluorescence (TAPE) & $\rho$ & 0.386 & 0.452 & \textbf{0.478} & $+0.026\;[+0.020,+0.033]$ \\
+Material production & AUC & 0.580 & 0.762 & \textbf{0.772} & $+0.0098\;[+0.0003,+0.0190]$ \\
+Metal-ion binding & AUC & 0.724 & 0.838 & \textbf{0.840} & $+0.002\;[-0.012,+0.016]$ \\
+Optimal pH & $\rho$ & 0.546 & 0.606 & \textbf{0.618} & $+0.012\;[-0.008,+0.032]$ \\
+Neuropeptide precursor & AUC & 0.901 & 0.967 & \textbf{0.977} & $+0.011\;[+0.001,+0.024]$ \\
+Remote homology (fold) & Acc. & 0.436 & 0.698 & \textbf{0.742} & $+0.044\;[+0.035,+0.053]$ \\
+Signal peptide & AUC & 0.796 & 0.982 & \textbf{0.985} & $+0.003\;[+0.001,+0.006]$ \\
+Solubility & AUC & 0.418 & \textbf{0.532} & 0.495 & $-0.037\;[-0.053,-0.021]$ \\
+Stability (Biomap) & $\rho$ & \textbf{0.582} & 0.544 & 0.538 & $-0.006\;[-0.017,+0.005]$ \\
+Subcellular localization & AUC & 0.683 & \textbf{0.834} & 0.832 & $-0.002\;[-0.013,+0.009]$ \\
+Temperature stability & Acc. & --- & \textbf{0.857} & 0.827 & $-0.030\;[-0.032,-0.028]$ \\
+Thermostability (FLIP) & $\rho$ & --- & 0.467 & \textbf{0.484} & $+0.017\;[-0.018,+0.051]$ \\
+Variant effect (GB1) & $\rho$ & 0.717 & 0.820 & \textbf{0.832} & $+0.012\;[+0.002,+0.022]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The gains extend beyond homology to neuropeptide precursor prediction, signal peptide prediction and GB1 variant effects. Pooled cosine performed better on solubility and temperature-stability classification. For the FLIP thermostability regression, we used the suite's random 80/20 split of its training data. Fluorescence and Biomap stability have known sequence overlap with the checkpoint's DMS training corpus. For catalytic efficiency, 1,143 of 1,684 test inputs also occur in the training gallery after truncation. On the other 541 inputs, Spearman correlation was 0.575 with pooled cosine and 0.597 with MaxSim.
