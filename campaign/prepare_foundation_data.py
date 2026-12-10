@@ -10,8 +10,8 @@ import json
 import os
 import sys
 import tempfile
-from collections import defaultdict
-from itertools import groupby
+from collections import Counter, defaultdict
+from itertools import combinations, groupby
 from operator import itemgetter
 from pathlib import Path
 
@@ -39,6 +39,9 @@ AFDB_BUCKETS = 32
 PAIR_PARTS = 4
 PAIR_DRAWS = 8
 MAX_PAIRS_PER_DRAW = 4
+ORIGINAL_PAIR_CAP = PAIR_DRAWS * MAX_PAIRS_PER_DRAW
+EXTENSION_PAIR_CAP = 32
+EXPANDED_MEMBER_LIMIT = 96
 UNIREF_STRIPES = 4
 UNIREF_ROW_GROUP_STRIDE = 32
 
@@ -382,9 +385,7 @@ def screen(
     }
 
 
-def afdb_candidates(
-    run: Path, bucket: int, part: int | None, *, expanded: bool = False
-) -> pl.DataFrame:
+def ranked_afdb_members(run: Path, bucket: int, part: int | None) -> pl.LazyFrame:
     source = run / f"staging/afdb/bucket={bucket}"
     if not source.is_dir():
         raise FileNotFoundError(f"Missing grouped AFDB bucket {source}")
@@ -394,7 +395,7 @@ def afdb_candidates(
     )
     if part is not None:
         data = data.filter(pl.col("group_id").hash(seed=SEED + 2) % PAIR_PARTS == part)
-    data = (
+    return (
         data.unique(subset=["group_id", "afdb50_cluster_id", "sequence"])
         .with_columns(
             pl.col("sequence").hash(seed=SEED + 3).alias("row_draw"),
@@ -402,25 +403,32 @@ def afdb_candidates(
         )
         .sort("group_id", "afdb50_cluster_id", "row_draw", "sequence")
     )
+
+
+def interleave_afdb_members(data: pl.LazyFrame) -> pl.LazyFrame:
+    return data.with_columns(
+        pl.int_range(pl.len()).over("group_id", "afdb50_cluster_id").alias("member")
+    ).sort(
+        "group_id",
+        "member",
+        "cluster_draw",
+        "row_draw",
+        "afdb50_cluster_id",
+        "sequence",
+    )
+
+
+def afdb_candidates(
+    run: Path, bucket: int, part: int | None, *, expanded: bool = False
+) -> pl.DataFrame:
+    data = ranked_afdb_members(run, bucket, part)
     if expanded:
         # Interleave sequence clusters. A group with one cluster can still
         # supply new same-cluster pairs if it has enough different sequences.
         data = (
-            data.with_columns(
-                pl.int_range(pl.len())
-                .over("group_id", "afdb50_cluster_id")
-                .alias("member")
-            )
-            .sort(
-                "group_id",
-                "member",
-                "cluster_draw",
-                "row_draw",
-                "afdb50_cluster_id",
-                "sequence",
-            )
+            interleave_afdb_members(data)
             .group_by("group_id", maintain_order=True)
-            .head(96)
+            .head(EXPANDED_MEMBER_LIMIT)
         )
     else:
         # Draw across AFDB50 clusters first, with enough candidates per cluster
@@ -451,15 +459,26 @@ PAIR_SCHEMA = {
 }
 
 
+def distinct_cluster_members(rows) -> dict[str, list[str]]:
+    cluster_members = defaultdict(list)
+    seen = set()
+    for _, cluster, sequence in rows:
+        if sequence not in seen:
+            cluster_members[cluster].append(sequence)
+            seen.add(sequence)
+    return cluster_members
+
+
+def pair_row(group: str, a: str, b: str, first: str, second: str) -> tuple:
+    a_id, b_id = digest(a), digest(b)
+    pair_id = digest("\0".join((group, *sorted((a_id, b_id)))))
+    return a, b, group, a_id, b_id, first, second, max(len(a), len(b)), pair_id
+
+
 def make_pairs(data: pl.DataFrame, max_pairs: int = MAX_PAIRS_PER_DRAW) -> pl.DataFrame:
     pairs = []
     for group, rows in groupby(data.iter_rows(), key=itemgetter(0)):
-        cluster_members = defaultdict(list)
-        seen = set()
-        for _, cluster, sequence in rows:
-            if sequence not in seen:
-                cluster_members[cluster].append(sequence)
-                seen.add(sequence)
+        cluster_members = distinct_cluster_members(rows)
         pool = [
             (-len(members), cluster) for cluster, members in cluster_members.items()
         ]
@@ -473,11 +492,7 @@ def make_pairs(data: pl.DataFrame, max_pairs: int = MAX_PAIRS_PER_DRAW) -> pl.Da
             if first == second and len(a_members) < 2:
                 break
             a, b = a_members.pop(), b_members.pop()
-            a_id, b_id = digest(a), digest(b)
-            pair_id = digest("\0".join((group, *sorted((a_id, b_id)))))
-            pairs.append(
-                (a, b, group, a_id, b_id, first, second, max(len(a), len(b)), pair_id)
-            )
+            pairs.append(pair_row(group, a, b, first, second))
             for cluster in dict.fromkeys((first, second)):
                 if cluster_members[cluster]:
                     heapq.heappush(pool, (-len(cluster_members[cluster]), cluster))
@@ -603,6 +618,161 @@ def expanded_afdb_shard(run: Path, bucket: int, part: int, threads: int) -> None
     )
 
 
+def fresh_afdb_candidates(
+    run: Path, bucket: int, part: int, previous: pl.DataFrame
+) -> pl.DataFrame:
+    used = pl.concat(
+        previous.select("group_id", pl.col(side).alias("sequence"))
+        for side in ("sequence_a", "sequence_b")
+    )
+    # Reconstruct both earlier candidate lists, including screened members that
+    # never reached a pair. Exclude exact duplicates even across cluster IDs.
+    ranked = interleave_afdb_members(ranked_afdb_members(run, bucket, part))
+    first_draw = (pl.col("member") < 4) & (
+        pl.col("cluster_draw").rank("dense").over("group_id") <= 12
+    )
+    expansion = pl.int_range(pl.len()).over("group_id") < EXPANDED_MEMBER_LIMIT
+    return (
+        ranked.with_columns((first_draw | expansion).alias("earlier_candidate"))
+        .filter(~pl.col("earlier_candidate").any().over("group_id", "sequence"))
+        .join(
+            used.lazy(), on=["group_id", "sequence"], how="anti", maintain_order="left"
+        )
+        .unique(subset=["group_id", "sequence"], maintain_order=True)
+        .pipe(interleave_afdb_members)
+        .group_by("group_id", maintain_order=True)
+        .head(EXPANDED_MEMBER_LIMIT)
+        .filter(pl.col("afdb50_cluster_id").n_unique().over("group_id") >= 2)
+        .select("group_id", "afdb50_cluster_id", "sequence")
+        .collect()
+    )
+
+
+def make_cross_pairs(data: pl.DataFrame, previous: pl.DataFrame) -> pl.DataFrame:
+    history = defaultdict(Counter)
+    for group, a, b in previous.select("group_id", "afdb50_a", "afdb50_b").iter_rows():
+        if a != b:
+            history[group][tuple(sorted((a, b)))] += 1
+
+    pairs = []
+    for group, rows in groupby(data.iter_rows(), key=itemgetter(0)):
+        members = distinct_cluster_members(rows)
+        counts = {cluster: len(sequences) for cluster, sequences in members.items()}
+        total = sum(counts.values())
+        largest = max(counts.values())
+        limit = min(EXTENSION_PAIR_CAP, total // 2, total - largest)
+        edge_counts = history[group]
+        for remaining_pairs in range(limit - 1, -1, -1):
+            active = [cluster for cluster, count in counts.items() if count]
+            largest_clusters = sorted(active, key=counts.__getitem__, reverse=True)[:3]
+            total -= 2
+            # Two endpoints can only reduce the sizes of two clusters. The
+            # three largest suffice to check that enough cross pairs remain.
+            feasible = (
+                edge
+                for edge in combinations(sorted(active), 2)
+                if max(counts[c] - (c in edge) for c in largest_clusters)
+                <= total - remaining_pairs
+            )
+            first, second = min(
+                feasible,
+                key=lambda edge: (
+                    edge_counts[edge],
+                    -sum(counts[c] for c in edge),
+                    edge,
+                ),
+            )
+            edge_counts[first, second] += 1
+            counts[first] -= 1
+            counts[second] -= 1
+            pairs.append(
+                pair_row(
+                    group, members[first].pop(), members[second].pop(), first, second
+                )
+            )
+    return pl.DataFrame(pairs, schema=PAIR_SCHEMA, orient="row")
+
+
+def cross_edges(pairs: pl.LazyFrame) -> pl.LazyFrame:
+    return pairs.filter(pl.col("afdb50_a") != pl.col("afdb50_b")).select(
+        "group_id",
+        pl.min_horizontal("afdb50_a", "afdb50_b").alias("cluster_a"),
+        pl.max_horizontal("afdb50_a", "afdb50_b").alias("cluster_b"),
+    )
+
+
+def incremental_cluster_edges(pairs: pl.LazyFrame, original: pl.LazyFrame) -> dict:
+    keys = ["group_id", "cluster_a", "cluster_b"]
+    original_edges = (
+        cross_edges(original).unique().with_columns(pl.lit(True).alias("seen"))
+    )
+    return (
+        cross_edges(pairs)
+        .group_by(keys)
+        .len()
+        .join(original_edges, on=keys, how="left")
+        .select(
+            pl.len().alias("distinct_cross_afdb50_edges"),
+            pl.col("seen").is_null().sum().alias("new_cross_afdb50_edges"),
+            pl.col("len")
+            .filter(pl.col("seen").is_null())
+            .sum()
+            .alias("pairs_on_new_cross_afdb50_edges"),
+        )
+        .collect(engine="streaming")
+        .row(0, named=True)
+    )
+
+
+def cross_extension_shard(run: Path, bucket: int, part: int, threads: int) -> None:
+    train = run / "data/train"
+    output = train / f"pairs-cross-{bucket:03d}-{part}.parquet"
+    if output.is_file():
+        return
+    marker = train / f"afdb-expanded-{bucket:03d}-{part}.json"
+    earlier_expansion = json.loads(marker.read_text())
+    partition = json.loads((run / "staging/afdb/partition.json").read_text())
+    if partition["polars"] != pl.__version__:
+        raise ValueError(
+            "AFDB extension requires the Polars version of the original draw"
+        )
+    previous = pl.read_parquet(
+        [train / f"pairs-{bucket:03d}-{part}.parquet"]
+        + [train / name for name in earlier_expansion["shards"]],
+        columns=["group_id", "sequence_a", "sequence_b", "afdb50_a", "afdb50_b"],
+    )
+    if (previous.group_by("group_id").len()["len"] > ORIGINAL_PAIR_CAP).any():
+        raise ValueError(
+            f"Original AFDB pairs exceeded the group cap in bucket {bucket}/{part}"
+        )
+    candidates = fresh_afdb_candidates(run, bucket, part, previous)
+    print(
+        f"Cross-AFDB50 extension {bucket}/{part}: {candidates.height:,} fresh group members",
+        flush=True,
+    )
+    filtered, stats = screen(candidates, run / "data/panels", threads)
+    pairs = make_cross_pairs(filtered, previous)
+    edge_stats = incremental_cluster_edges(pairs.lazy(), previous.lazy())
+    shuffle_seed = SEED + bucket * PAIR_PARTS + part
+    publish(
+        pairs.sample(fraction=1, shuffle=True, seed=shuffle_seed),
+        output,
+        {
+            **stats,
+            **edge_stats,
+            "group_bucket": bucket,
+            "group_part": part,
+            "shuffle_seed": shuffle_seed,
+            "max_extension_pairs_per_group": EXTENSION_PAIR_CAP,
+            "max_total_pairs_per_group": ORIGINAL_PAIR_CAP + EXTENSION_PAIR_CAP,
+            "groups": pairs["group_id"].n_unique(),
+            "cross_afdb50_pairs": pairs.height,
+            "same_afdb50_pairs": 0,
+            "prior_draw": source_file(marker),
+        },
+    )
+
+
 def uniref_shard(
     run: Path,
     source: Path,
@@ -676,6 +846,9 @@ def audit_draw(run: Path) -> None:
         if meta["rows"] != pq.ParquetFile(path).metadata.num_rows:
             raise ValueError(f"Shard changed row count: {path}")
 
+    extension_files = [p for p in pair_files if p.name.startswith("pairs-cross-")]
+    original_files = [p for p in pair_files if p not in extension_files]
+    original_pairs = pl.scan_parquet(original_files)
     pairs = pl.scan_parquet(pair_files)
     mlm = pl.scan_parquet(mlm_files)
     dev_groups = (
@@ -711,11 +884,24 @@ def audit_draw(run: Path) -> None:
         "reused_afdb_group_members": members.select(
             pl.len() - pl.struct("group_id", "sequence_id").n_unique()
         ),
-        "afdb_groups_exceeding_cap": pairs.group_by("group_id")
+        "afdb_groups_exceeding_cap": original_pairs.group_by("group_id")
         .len()
-        .filter(pl.col("len") > (PAIR_DRAWS * MAX_PAIRS_PER_DRAW))
+        .filter(pl.col("len") > ORIGINAL_PAIR_CAP)
         .select(pl.len()),
     }
+    extension = pl.scan_parquet(extension_files) if extension_files else None
+    if extension is not None:
+        checks["afdb_extension_groups_exceeding_cap"] = (
+            extension.group_by("group_id")
+            .len()
+            .filter(pl.col("len") > EXTENSION_PAIR_CAP)
+            .select(pl.len())
+        )
+        checks["afdb_extension_same_or_missing_clusters"] = extension.filter(
+            (pl.col("afdb50_a") == pl.col("afdb50_b")).fill_null(True)
+            | (pl.col("afdb50_a").str.len_bytes() == 0)
+            | (pl.col("afdb50_b").str.len_bytes() == 0)
+        ).select(pl.len())
     failures = {
         name: query.collect(engine="streaming").item() for name, query in checks.items()
     }
@@ -757,7 +943,13 @@ def audit_draw(run: Path) -> None:
         .collect(engine="streaming")
         .row(0, named=True)
     )
-    initial = sum(not p.name.startswith("pairs-r") for p in pair_files)
+    if extension is not None:
+        pair_summary["cross_extension"] = {
+            "shards": len(extension_files),
+            "pairs": extension.select(pl.len()).collect().item(),
+            **incremental_cluster_edges(extension, original_pairs),
+        }
+    initial = sum(not p.name.startswith("pairs-r") for p in original_files)
     expansion = sum(1 for _ in (root / "train").glob("afdb-expanded-*.json"))
     audit = {
         "protected_sha256": panel_sha,
@@ -766,7 +958,7 @@ def audit_draw(run: Path) -> None:
             **pair_summary,
             "initial_shards": initial,
             "expanded_parts": expansion,
-            "expanded_shards": len(pair_files) - initial,
+            "expanded_shards": len(original_files) - initial,
         },
         "uniref50": {**mlm_summary, "shards": len(mlm_files)},
         "ordered_pair_shards": [p.name for p in pair_files],
@@ -792,6 +984,7 @@ def main() -> None:
             "dev",
             "pairs",
             "expand",
+            "extend",
             "mlm",
             "mlm-smoke",
             "audit",
@@ -812,13 +1005,17 @@ def main() -> None:
                 ("sequence_a", "sequence_b"),
             )
             make_panels(run / "data/panels", sources)
-        case "pairs" | "expand":
+        case "pairs" | "expand" | "extend":
             if args.bucket is None or not 0 <= args.bucket < AFDB_BUCKETS:
                 parser.error(
-                    f"pairs requires a bucket from 0 through {AFDB_BUCKETS - 1}"
+                    f"{args.operation} requires a bucket from 0 through {AFDB_BUCKETS - 1}"
                 )
             parts = range(PAIR_PARTS) if args.part is None else (args.part,)
-            prepare = pair_shard if args.operation == "pairs" else expanded_afdb_shard
+            prepare = {
+                "pairs": pair_shard,
+                "expand": expanded_afdb_shard,
+                "extend": cross_extension_shard,
+            }[args.operation]
             for part in parts:
                 prepare(run, args.bucket, part, args.threads)
         case "audit":

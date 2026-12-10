@@ -397,7 +397,12 @@ def ordered_manifest(current, previous):
 def input_manifests(args, rank, world_size):
     data = [None]
     if rank == 0:
-        data[0] = manifest(files_for(args.pairs)), manifest(files_for(args.mlm))
+        pair_files = files_for(args.pairs)
+        if any(Path(path).name.startswith("pairs-cross-") for path in pair_files):
+            # Mix the new cross-cluster draw with the other incoming shards.
+            # ordered_manifest preserves the saved stream and its read cursor.
+            random.Random(args.seed).shuffle(pair_files)
+        data[0] = manifest(pair_files), manifest(files_for(args.mlm))
     if world_size > 1:
         dist.broadcast_object_list(data)
     return data[0]
