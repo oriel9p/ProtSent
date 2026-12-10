@@ -24,16 +24,28 @@ The new run starts from vanilla ESM-C 300M. It trains the same encoder on AFDB s
 | DisProt disorder, residue MCC | 0.407 | 0.420 | +0.064 [+0.023, +0.105] |
 | AFDB structural groups, MAP | 0.879 | 0.882 | −0.054 [−0.067, −0.042] |
 
+After 1,600 cycles the model matched archived ProtSent on structural retrieval and vanilla ESM-C on residue disorder. Solubility fell from 0.687 at cycle 144 to 0.672. The earlier checkpoint remains eligible for final selection. [Scores and paired intervals](first_draw.json)
+
+| Development measure | Vanilla ESM-C | Archived ProtSent | New ProtSent, cycle 1,600 |
+|---|---:|---:|---:|
+| Solubility AUC, pooled protein features | 0.706 | 0.672 | 0.672 |
+| DisProt MCC, residue features | 0.422 | 0.356 | 0.422 |
+| Held-out AFDB MAP, global search vector | 0.560 | 0.937 | 0.940 |
+
+The selected encoder had seen 1,075,200 AFDB pairs and 1,888,047 UniRef50 sequences at this checkpoint, with 431 million input residues from each source. Of the positive pairs, 62.3% joined different AFDB50 sequence clusters within the same Foldseek structural group. MaxSim and whitening enter the final retrieval evaluation.
+
 | Stage | Slurm job | Saved result under `/storage/users/ddofer/protsent_foundation` |
 |---|---|---|
 | Direct and projected training, 144 cycles | 62656 and 62672 direct, 62673 projected | `direct/`, `projected/` |
 | Compare the two arms on development proteins | 62675, 62676, then 62682 | `dev_eval/` and `decision.json` |
-| Continue the selected arm | 62705 through cycle 672, 62684 through cycle 1,600, 62685 bulk, 62686 anneal | `first-draw/`, `bulk/`, `annealed/` |
+| Continue the selected arm | 62705 through cycle 672, 62684 through cycle 1,600, 62761 on available screened shards, 62685 on the full draw, 62686 anneal | `first-draw/`, `bulk-bridge/`, `bulk/`, `annealed/` |
 | Score stages and select the final checkpoint | 62687–62690 | `dev_eval/` and `selected.json` |
 | Score the locked checkpoint on SCOPe, solubility and SS3 | 62693 | `final_eval/results.json`, whitening transform and predictions |
 | Score frozen protein features on localization and temperature | 62710 | `transfer_eval/results.json` and per-protein predictions |
 
 Each stage saves the native ESM-C masked model, tokenizer, pooling configuration and training cursor. An optional `projection.safetensors` supplies the search readout. Copy the checkpoint directory to use it on another machine with this repository and the pinned runtime. Training resume also needs the immutable Parquet shards at their recorded paths. Weights and source corpora live on shared storage. Git holds the training and evaluation code, reference scores and run index.
+
+The continuation uses two available B300s. Job 62759 resumed the cycle-1,600 checkpoint at both context lengths to test this layout. PyTorch dispatched fused cuDNN attention at 512 and 1,024 tokens. Both stages use the same 672-pair contrastive objective as the seven-GPU run. [Continuation settings](../../../campaign/FOUNDATION_RUN_PLAN.md#training-and-checkpoint-selection)
 
 For the complete comparison from another machine, copy `decision.json`, `selected.json` and both `final_eval/` and `transfer_eval/` from the shared run after the corresponding jobs finish. The training and evaluation paths use ProtBench revision `ea5d21ddbca972cf4d0a185be523c9f708a9b84f`. [ProtBench revision](https://github.com/ddofer/ProtBench/tree/ea5d21ddbca972cf4d0a185be523c9f708a9b84f)
 

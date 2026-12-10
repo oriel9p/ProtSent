@@ -2,7 +2,7 @@
 
 **Deliverable.** One sequence encoder for whole-protein features, residue features and optional MaxSim retrieval.
 
-**Launch.** Seven B300s train vanilla ESM-C 300M on Slurm. Each development evaluation requests one B300. Train on corrected AFDB structural pairs and unlabeled UniRef50 from the first update cycle. Save a checkpoint after the early comparison, the main training stage and the final anneal.
+**Launch.** The run starts from vanilla ESM-C 300M. Seven B300s trained the early stages. Each development evaluation requests one B300. Train on corrected AFDB structural pairs and unlabeled UniRef50 from the first update cycle. Save a checkpoint after the early comparison, the main training stage and the final anneal.
 
 **Representation.** Keep a 960-dimensional mean over contextual residues as the default global feature. Both candidate models expose the pooled vector and residue features in one encoder pass. The projected candidate adds a separate search vector. A matched early comparison decides which encoder to continue.
 
@@ -52,6 +52,8 @@ Each median covers four cycles after startup on the same timing sample. A cycle 
 3. Resume the selected optimizer and training cursor through 1,600 cycles using the first draw of structural pairs. Save at 672 cycles so training can use the first screened shards while the rest are being prepared. Expand the draw with fresh members from the same training groups. Each group supplies up to four pairs per draw and 32 across draws. The trainer keeps one group and each distinct sequence only once in a global contrastive batch.
 4. Size the remaining training from the screened pairs and available masked residues. The budget calculation leaves 2% for incomplete batches and collisions after truncation. Train the first 80% of the resulting cycles at 512 tokens. Train the last 20% at 1,024 with cached MNRL and a cosine decay toward 0.1 times peak LR. The exposure calculation is saved in `exposure_budget.json`. Training and final evaluation have a common 66-hour deadline. [Stages](foundation_stage.py)
 5. Score the 144-cycle winner, first-draw checkpoint, bulk checkpoint and annealed checkpoint on the same development proteins. Retain checkpoints for which none of the others equals or exceeds every metric with a strict gain in one. Rank those checkpoints by mean progress on the three metrics, using the observed vanilla-to-archived gap on each to set the units. Select the earliest within 0.05 of the best mean progress. The locked choice and the individual paired comparisons go in `selected.json`. [Reference scores](../results/benchmarks/foundation_300m/README.md)
+
+Bulk training can start on screened shards while preprocessing continues. Run the optional `bulk-bridge` stage after the first draw. In Slurm, give `bulk` an `afterany` dependency on the bridge and retain its dependencies on both data preparation arrays. Bulk resumes the latest saved checkpoint and fixes the final exposure budget once preparation finishes. On two B300s the trainer uses cached contrastive minibatches of 48 and limits each masked minibatch to 32,768 padded positions per GPU. The effective contrastive batch still has 672 pairs and each cycle still matches useful residues between objectives. GPU count can change the assignment of random masks on resume.
 
 ## Evaluation and artifacts
 

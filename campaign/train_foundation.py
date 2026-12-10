@@ -640,7 +640,9 @@ def train(args, rank, world_size, device):
         resume_state = torch.load(
             args.resume / "trainer_state.pt", map_location="cpu", weights_only=True
         )
-        for key in ("seed", "arm", "global_pairs", "mlm_toks_per_batch", "base_model"):
+        # The padded MLM minibatch size can follow the available GPU memory.
+        # One optimizer step still averages over all sequences in the cycle.
+        for key in ("seed", "arm", "global_pairs", "base_model"):
             if resume_state[key] != state[key]:
                 raise ValueError(f"Cannot change {key} across resume")
         for key in ("pair_manifest", "mlm_manifest"):

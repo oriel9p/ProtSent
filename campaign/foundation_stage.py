@@ -19,13 +19,14 @@ def read(path):
     return json.loads(path.read_text())
 
 
-def budget(root):
-    """Allocate the two context lengths from the actual filtered input sizes."""
-    path = root / "exposure_budget.json"
-    if path.is_file():
-        return read(path)
+def ready_exposure(root):
+    """Count only published shards without freezing the final training budget."""
     data = root / "data/train"
-    pairs = pl.scan_parquet(str(data / "pairs-*.parquet"))
+    pair_files = sorted(data.glob("pairs-*.parquet"))
+    mlm_files = sorted(data.glob("mlm-*.parquet"))
+    if not pair_files or not mlm_files:
+        return {"bulk_end": 0, "anneal_end": 0}
+    pairs = pl.scan_parquet(pair_files)
     sides = [
         pl.col(col).str.len_bytes().cast(pl.UInt64)
         for col in ("sequence_a", "sequence_b")
@@ -40,33 +41,60 @@ def budget(root):
         .row(0)
     )
     mlm_tokens = (
-        pl.scan_parquet(str(data / "mlm-*.parquet"))
+        pl.scan_parquet(mlm_files)
         .select(pl.col("length").cast(pl.UInt64).clip(upper_bound=510).sum())
         .collect()
         .item()
     )
     # A small remainder covers sequences that become identical after truncation
     # and incomplete globally distinct batches at the end of the streams.
-    steps = int(0.98 * min(count, mlm_tokens * count / long) / GLOBAL_PAIRS)
-    short_steps = int(0.8 * steps)
-    if short_steps <= WARM_STAGE_END or steps <= short_steps:
-        raise ValueError(
-            f"Insufficient screened exposure for the planned stages: {steps} cycles"
-        )
-    spec = {
+    steps = (
+        int(0.98 * min(count, mlm_tokens * count / long) / GLOBAL_PAIRS) if long else 0
+    )
+    return {
         "pair_rows": count,
         "short_pair_residues": short,
         "long_pair_residues": long,
         "available_mlm_residues_at_512": mlm_tokens,
         "global_pairs": GLOBAL_PAIRS,
-        "bulk_end": short_steps,
+        "bulk_end": int(0.8 * steps),
         "anneal_end": steps,
     }
-    with tempfile.NamedTemporaryFile("w", dir=root, delete=False) as out:
+
+
+def write_json(path, spec):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as out:
         json.dump(spec, out, indent=2)
         out.write("\n")
     Path(out.name).replace(path)
+
+
+def budget(root):
+    """Allocate the two context lengths after the full preparation dependency."""
+    path = root / "exposure_budget.json"
+    if path.is_file():
+        return read(path)
+    spec = ready_exposure(root)
+    if spec["bulk_end"] <= WARM_STAGE_END or spec["anneal_end"] <= spec["bulk_end"]:
+        raise ValueError(
+            f"Insufficient screened exposure for the planned stages: {spec['anneal_end']} cycles"
+        )
+    write_json(path, spec)
     return spec
+
+
+def latest_checkpoint(*directories):
+    ready = []
+    for directory in directories:
+        for path in directory.glob("checkpoint-*"):
+            suffix = path.name.removeprefix("checkpoint-")
+            if suffix.isdecimal() and all(
+                (path / name).is_file()
+                for name in ("readouts.json", "model.safetensors", "trainer_state.pt")
+            ):
+                ready.append((int(suffix), path))
+    return max(ready, default=None)
 
 
 def launch(command):
@@ -82,6 +110,7 @@ def main():
         choices=(
             "select-arm",
             "first-draw",
+            "bulk-bridge",
             "bulk",
             "annealed",
             "eval",
@@ -170,31 +199,65 @@ def main():
         resume = checkpoints[-1] if checkpoints else winner["checkpoint"]
         end = args.through or WARM_STAGE_END
         pair_glob = train / "pairs-[0-9]*.parquet"
+    elif action in {"bulk-bridge", "bulk"}:
+        bridge = action == "bulk-bridge"
+        if bridge and latest_checkpoint(root / "bulk"):
+            print(
+                "Bulk training has already advanced. Skipping the bridge.", flush=True
+            )
+            return
+        previous = latest_checkpoint(
+            root / "first-draw", root / "bulk-bridge", root / "bulk"
+        )
+        if previous is None:
+            raise FileNotFoundError("No committed first-draw checkpoint")
+        step, resume = previous
+        end = (ready_exposure(root) if bridge else budget(root))["bulk_end"]
+        if end <= step:
+            print(
+                f"{action} has no additional work at cycle {step} (target {end}).",
+                flush=True,
+            )
+            if not bridge:
+                readouts = read(resume / "readouts.json")
+                write_json(
+                    root / action / "status.json",
+                    {
+                        "reason": "step_limit",
+                        "step": step,
+                        "advanced_steps": 0,
+                        "pair_tokens": readouts["pair_tokens"],
+                        "mlm_tokens": readouts["mlm_tokens"],
+                        "checkpoint": str(resume),
+                    },
+                )
+            return
+        pair_glob = train / "pairs-*.parquet"
     else:
         plan = budget(root)
-        previous = read(
-            root / ("first-draw" if action == "bulk" else "bulk") / "status.json"
-        )
+        previous = read(root / "bulk/status.json")
         resume = previous["checkpoint"]
         pair_glob = train / "pairs-*.parquet"
-        end = plan["bulk_end"] if action == "bulk" else plan["anneal_end"]
-        if action == "annealed":
-            duration = round(
-                (end - previous["step"])
-                * GLOBAL_PAIRS
-                * plan["long_pair_residues"]
-                / plan["pair_rows"]
-            )
-            options = [
-                "--max-tokens",
-                1024,
-                "--cached-minibatch",
-                48,
-                "--decay-tokens",
-                duration,
-                "--schedule-tokens",
-                previous["pair_tokens"] + duration,
-            ]
+        end = plan["anneal_end"]
+        duration = round(
+            (end - previous["step"])
+            * GLOBAL_PAIRS
+            * plan["long_pair_residues"]
+            / plan["pair_rows"]
+        )
+        options = [
+            "--max-tokens",
+            1024,
+            "--cached-minibatch",
+            48,
+            "--decay-tokens",
+            duration,
+            "--schedule-tokens",
+            previous["pair_tokens"] + duration,
+        ]
+    ranks = int(os.environ.get("SLURM_GPUS_ON_NODE", "7"))
+    if action != "annealed" and GLOBAL_PAIRS // ranks > 96:
+        options += ["--cached-minibatch", 48]
     launch(
         [
             "/bin/bash",
@@ -213,7 +276,7 @@ def main():
             "--global-pairs",
             GLOBAL_PAIRS,
             "--mlm-tokens",
-            229376,
+            min(229376, 32768 * ranks),
             "--steps",
             end,
             "--log-every",

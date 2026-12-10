@@ -1,0 +1,168 @@
+{
+  "development_metrics": {
+    "checkpoint_sha256": "f9ef18eb1acd46cc6a949654a5768ea9a965e3dadc3a8894d9b2298a9465406a",
+    "max_input_tokens": 512,
+    "model": "/storage/users/ddofer/protsent_foundation/first-draw/checkpoint-00001600",
+    "projection": true,
+    "tasks": {
+      "afdb": {
+        "groups": 512,
+        "proteins": 2108,
+        "scores": {
+          "features": {
+            "map": 0.9346219474058233,
+            "r1": 0.9686907020872866
+          },
+          "search": {
+            "map": 0.939559143266102,
+            "r1": 0.9710626185958254
+          }
+        },
+        "validation_digest": "f968ea570728728911a9eb749cb623a7d39b99854961e3d1bb8b30fd2f9d5b56"
+      },
+      "disprot": {
+        "metric": "mcc",
+        "scores": {
+          "features": 0.42196341719163155
+        },
+        "train_digest": "a51c4a26260214d43d856d4db5706ede7f73f865fb3ffa06a77666258cc34cb7",
+        "train_proteins": 512,
+        "validation_class_counts": [
+          94311,
+          26390
+        ],
+        "validation_digest": "b2767827bd52a1ba5594b0fea2d7e055d5c6087b2fecc7656218804141728209",
+        "validation_proteins": 337
+      },
+      "solubility": {
+        "metric": "auc",
+        "scores": {
+          "features": 0.6720753834393091,
+          "search": 0.6716650566698353
+        },
+        "train_digest": "e03895c1ecf5eaf361ce3157c30d0f5d572482ae8836a6092cf58204a543a0de",
+        "train_proteins": 4096,
+        "validation_class_counts": [
+          4042,
+          2892
+        ],
+        "validation_digest": "afe08beac45c7fecb9786d70c25cd706dbea5a8b4c763b1fa2f648dbce8c75af",
+        "validation_proteins": 6934
+      }
+    }
+  },
+  "training_exposure": {
+    "step": 1600,
+    "pair_tokens": 430557235,
+    "mlm_tokens": 430557408
+  },
+  "paired_differences_vs_reference": {
+    "vanilla-esmc300": {
+      "solubility": {
+        "reference": 0.7061957674021666,
+        "cycle_1600": 0.6720753834393091,
+        "delta": -0.03412038396285755,
+        "paired_95_ci": [
+          -0.04812571358016426,
+          -0.020115054345550838
+        ],
+        "material_gain": false,
+        "retained": false
+      },
+      "disprot": {
+        "reference": 0.42189000169300167,
+        "cycle_1600": 0.42196341719163155,
+        "delta": 7.341549862988073e-05,
+        "paired_95_ci": [
+          -0.04209767816543642,
+          0.04286158396576503
+        ],
+        "material_gain": false,
+        "retained": true
+      },
+      "afdb": {
+        "reference": 0.55999883958951,
+        "cycle_1600": 0.939559143266102,
+        "delta": 0.3795603036765921,
+        "paired_95_ci": [
+          0.3524010333495475,
+          0.4063100184458937
+        ],
+        "material_gain": true,
+        "retained": true
+      }
+    },
+    "archived-protsent300": {
+      "solubility": {
+        "reference": 0.6719390213272397,
+        "cycle_1600": 0.6720753834393091,
+        "delta": 0.0001363621120694658,
+        "paired_95_ci": [
+          -0.014548656415987654,
+          0.014821380640126586
+        ],
+        "material_gain": false,
+        "retained": true
+      },
+      "disprot": {
+        "reference": 0.3555945951833916,
+        "cycle_1600": 0.42196341719163155,
+        "delta": 0.06636882200823996,
+        "paired_95_ci": [
+          0.023271002874302348,
+          0.11083107693610503
+        ],
+        "material_gain": true,
+        "retained": true
+      },
+      "afdb": {
+        "reference": 0.9365493744706531,
+        "cycle_1600": 0.939559143266102,
+        "delta": 0.0030097687954489917,
+        "paired_95_ci": [
+          -0.005351543200142313,
+          0.0115557491098284
+        ],
+        "material_gain": false,
+        "retained": true
+      }
+    },
+    "projected-144": {
+      "solubility": {
+        "reference": 0.6873630390580783,
+        "cycle_1600": 0.6720753834393091,
+        "delta": -0.015287655618769214,
+        "paired_95_ci": [
+          -0.02889713276743431,
+          -0.001678178470104116
+        ],
+        "material_gain": false,
+        "retained": false
+      },
+      "disprot": {
+        "reference": 0.41977673110450064,
+        "cycle_1600": 0.42196341719163155,
+        "delta": 0.002186686087130907,
+        "paired_95_ci": [
+          -0.031949741174096075,
+          0.03614755453833179
+        ],
+        "material_gain": false,
+        "retained": true
+      },
+      "afdb": {
+        "reference": 0.8821397453648907,
+        "cycle_1600": 0.939559143266102,
+        "delta": 0.05741939790121144,
+        "paired_95_ci": [
+          0.0461473029971231,
+          0.06921839814647347
+        ],
+        "material_gain": true,
+        "retained": true
+      }
+    }
+  },
+  "bootstrap_resamples": 5000,
+  "bootstrap_seed": 19
+}
