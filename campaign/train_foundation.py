@@ -222,12 +222,13 @@ def clean(sequence):
     return NON_RESIDUE.sub("X", sequence.upper())
 
 
-def pair_batch(rows, pending, size, max_tokens):
+def pair_batch(rows, pending, size, max_tokens, *, distinct_clusters=False):
     """Keep colliding rows for later; drop pairs identical after model truncation."""
     batch = []
     deferred = []
     groups = set()
     seen_sequences = set()
+    seen_clusters = set()
     pending = deque(pending)
     skipped = 0
     clipped = 0
@@ -243,11 +244,18 @@ def pair_batch(rows, pending, size, max_tokens):
         if not a or not b or a == b:
             skipped += 1
             continue
-        if group in groups or a in seen_sequences or b in seen_sequences:
+        if (
+            group in groups
+            or a in seen_sequences
+            or b in seen_sequences
+            or (distinct_clusters and not seen_clusters.isdisjoint(clusters))
+        ):
             deferred.append(row)
             continue
         groups.add(group)
         seen_sequences.update((a, b))
+        if distinct_clusters:
+            seen_clusters.update(cluster for cluster in clusters if cluster)
         batch.append((a, b, group, pair_id, *clusters))
         clipped += was_clipped
     return batch, deferred + list(pending), skipped, clipped
@@ -518,6 +526,16 @@ def parse_args():
     parser.add_argument("--arm", choices=("direct", "projected"), default="projected")
     parser.add_argument("--global-pairs", type=int, default=672)
     parser.add_argument(
+        "--weight-in-batch-negatives",
+        action="store_true",
+        help="Upweight higher-cosine in-batch negatives and prevent AFDB50 cluster collisions",
+    )
+    parser.add_argument(
+        "--resize-pair-batch",
+        action="store_true",
+        help="Start a continuation with a different global pair count while retaining the optimizer and data cursor",
+    )
+    parser.add_argument(
         "--mlm-tokens",
         type=int,
         default=131_072,
@@ -647,7 +665,14 @@ def train(args, rank, world_size, device):
         )
         # The padded MLM minibatch size can follow the available GPU memory.
         # One optimizer step still averages over all sequences in the cycle.
-        for key in ("seed", "arm", "global_pairs", "base_model"):
+        if (
+            resume_state["global_pairs"] != args.global_pairs
+            and not args.resize_pair_batch
+        ):
+            raise ValueError(
+                "Cannot change global_pairs across resume without --resize-pair-batch"
+            )
+        for key in ("seed", "arm", "base_model"):
             if resume_state[key] != state[key]:
                 raise ValueError(f"Cannot change {key} across resume")
         for key in ("pair_manifest", "mlm_manifest"):
@@ -693,6 +718,8 @@ def train(args, rank, world_size, device):
         "gather_across_devices": world_size > 1,
         "similarity_fct": fp32_cosine,
     }
+    if args.weight_in_batch_negatives:
+        loss_kwargs.update(hardness_mode="in_batch_negatives", hardness_strength=1.0)
     if args.cached_minibatch:
         ranking = CachedMultipleNegativesRankingLoss(
             model, mini_batch_size=args.cached_minibatch, **loss_kwargs
@@ -782,7 +809,11 @@ def train(args, rank, world_size, device):
             break
         batch_start = time.monotonic()
         batch, pair_pending, skipped, clipped = pair_batch(
-            pairs, state["pair_pending"], args.global_pairs, args.max_tokens
+            pairs,
+            state["pair_pending"],
+            args.global_pairs,
+            args.max_tokens,
+            distinct_clusters=args.weight_in_batch_negatives,
         )
         if batch is None:
             if refresh_shards("pair_manifest"):

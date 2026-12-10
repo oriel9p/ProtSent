@@ -135,15 +135,32 @@ def poll(bulk_id, anneal_id, bridge_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("bulk", "anneal", "bridge"):
-        parser.add_argument("--" + name, type=int, required=True)
+        parser.add_argument("--" + name, type=int)
+    parser.add_argument("--continuation", type=int)
     args = parser.parse_args()
-    if len({args.bulk, args.anneal, args.bridge}) != 3:
+    stages = (args.bulk, args.anneal, args.bridge)
+    if args.continuation and any(stages):
+        parser.error("Pass the continuation or the three original stages")
+    if not args.continuation and (not all(stages) or len(set(stages)) != 3):
         parser.error("Pass distinct bulk, anneal, and bridge job IDs")
 
     failures = 0
     while True:
         try:
-            if not poll(args.bulk, args.anneal, args.bridge):
+            if args.continuation:
+                name = "ps-more-train"
+                job = jobs_for({args.continuation: name}).get(args.continuation)
+                active = pending(job)
+                if updateable(job):
+                    [node] = json.loads(
+                        slurm("scontrol", "show", "node", "B300", "--json")
+                    )["nodes"]
+                    wanted = gpu_request(node, None)
+                    if REQUESTS[job["tres_per_node"]] != wanted:
+                        resize(job, name, wanted)
+            else:
+                active = poll(*stages)
+            if not active:
                 print(
                     "No pending training stages before the campaign deadline",
                     flush=True,

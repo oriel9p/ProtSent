@@ -1,5 +1,6 @@
 import json
 import sys
+from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -172,3 +173,50 @@ def test_exhausted_stage_saves_checkpoint_without_releasing_dependent_jobs(
     status = json.loads((output / "status.json").read_text())
     assert status["reason"] == "pairs_exhausted"
     assert (output / "checkpoint-00000001" / "trainer_state.pt").is_file()
+
+    # Extend the stream from the saved optimizer and cursor with a larger batch.
+    extra = tmp_path / "extra.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "sequence_a": ["AAAC", "CCCD", "DDDE", "EEEF"],
+                "sequence_b": ["AAAD", "CCCE", "DDDF", "EEEG"],
+                "group_id": list("cdef"),
+                "pair_id": list("2345"),
+                "afdb50_a": list("abcd"),
+                "afdb50_b": list("efgh"),
+            }
+        ),
+        extra,
+    )
+    args = parse_args()
+    args.resume = Path(status["checkpoint"])
+    args.output_dir = tmp_path / "more"
+    args.pairs.append(str(extra))
+    args.global_pairs = 4
+    args.weight_in_batch_negatives = True
+    args.cached_minibatch = 2
+    with pytest.raises(ValueError, match="global_pairs"):
+        train(args, 0, 1, torch.device("cpu"))
+    args.resize_pair_batch = True
+    train(args, 0, 1, torch.device("cpu"))
+    saved = json.loads((args.output_dir / "status.json").read_text())
+    latest = torch.load(
+        Path(saved["checkpoint"]) / "trainer_state.pt", weights_only=True
+    )
+    assert saved["step"] == 2 and saved["advanced_steps"] == 1
+    assert latest["pair_offset"] == 6 and latest["global_pairs"] == 4
+
+
+def test_harder_negatives_defer_shared_sequence_clusters():
+    def pairs():
+        return [
+            ("AAAA", "AAAC", "group1", "p1", "cluster1", "cluster2"),
+            ("CCCC", "CCCA", "group2", "p2", "cluster3", "cluster1"),
+            ("DDDD", "DDDE", "group3", "p3", "cluster4", "cluster5"),
+        ]
+
+    batch, pending, _, _ = pair_batch(None, pairs(), 2, 16, distinct_clusters=True)
+    assert [entry[3] for entry in batch] == ["p1", "p3"]
+    assert [entry[3] for entry in pending] == ["p2"]
+    assert [entry[3] for entry in pair_batch(None, pairs(), 2, 16)[0]] == ["p1", "p2"]

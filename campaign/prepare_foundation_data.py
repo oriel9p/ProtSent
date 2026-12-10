@@ -789,7 +789,6 @@ def uniref_shard(
     # Stripe across the complete source, then take one out of every 32 row
     # groups in each selected file. Each job processes a disjoint phase.
     phase, stripe = divmod(bucket, UNIREF_STRIPES)
-    pieces = []
     inputs = []
     for source_file_path in sources[stripe::UNIREF_STRIPES]:
         parquet = pq.ParquetFile(source_file_path)
@@ -798,12 +797,27 @@ def uniref_shard(
         )[:row_group_limit]
         if not row_groups:
             continue
-        pieces.append(
-            pl.from_arrow(parquet.read_row_groups(row_groups, columns=["name", "text"]))
-        )
         inputs.append({**source_file(source_file_path), "row_groups": row_groups})
-    if not pieces:
+    if not inputs:
         raise ValueError(f"No rows for UniRef50 bucket {bucket}")
+    publish_uniref_groups(run / "data/panels", output, inputs, threads)
+
+
+def publish_uniref_groups(
+    panel_folder: Path,
+    output: Path,
+    inputs: list[dict],
+    threads: int,
+    lineage: dict | None = None,
+) -> None:
+    pieces = [
+        pl.from_arrow(
+            pq.ParquetFile(item["path"]).read_row_groups(
+                item["row_groups"], columns=["name", "text"]
+            )
+        )
+        for item in inputs
+    ]
     raw = (
         pl.concat(pieces)
         .rename({"name": "id", "text": "sequence"})
@@ -818,13 +832,21 @@ def uniref_shard(
         .with_columns(pl.col("sequence").str.len_bytes().alias("length"))
         .collect()
     )
-    print(f"UniRef50 {bucket}: {candidates.height:,} sampled sequences", flush=True)
-    filtered, stats = screen(candidates, run / "data/panels", threads)
+    print(
+        f"UniRef50 {output.stem}: {candidates.height:,} sampled sequences", flush=True
+    )
+    filtered, stats = screen(candidates, panel_folder, threads)
     heldout = pl.col("sequence").hash(seed=SEED + 5) % 1024 == 0
-    metadata = {**stats, "inputs": inputs, "polars": pl.__version__, "seed": SEED}
+    metadata = {
+        **stats,
+        "inputs": inputs,
+        "polars": pl.__version__,
+        "seed": SEED,
+        **(lineage or {}),
+    }
     publish(
         filtered.filter(heldout),
-        run / "data/dev" / output.name,
+        output.parent.parent / "dev" / output.name,
         metadata,
     )
     publish(filtered.filter(~heldout), output, metadata)

@@ -79,3 +79,23 @@ sbatch --output="$work/logs/dev-%j.out" campaign/foundation_dev.sbatch \
 Use the pinned vanilla checkpoint `biohub/ESMC-300M@9f21f03f410cff40d1e189d622364f1c2df59eef`. For the archived model, pass `--legacy-protsent` with the local `protsent_esmc_300m_v2/final` directory. Each evaluation saves the model and input digests, scores, and validation predictions under `dev_eval/$NAME`. New checkpoints with a search projection report both pooled readouts.
 
 On another machine, install the pinned environment, set `HF_HOME` to its shared Hugging Face cache, and set `PROTBENCH_DIR` to the ProtBench checkout with its prepared DisProt data. Download `proteinea/solubility` at revision `f5d61354d710c003848c74434f604ebf57f7208e` into that cache. Run `campaign/foundation_dev.py` with the same three inputs and an output directory. [Environment](../../../campaign/foundation_b300_requirements.txt) · [Development evaluator](../../../campaign/foundation_dev.py) · [Data preparation](../../../campaign/prepare_foundation_data.py) · [Pilot comparison](../../../campaign/foundation_compare.py)
+
+### Larger continued-pretraining run
+
+This run branches from the completed 512-token bulk checkpoint. It retains the optimizer, the masked-residue objective and the learned search projection. The original annealed checkpoint and its benchmark results provide the comparison. The continuation uses the same protected panels and holds out the same Foldseek groups.
+
+AFDB preparation draws previously unused members within each group, prioritizes pairs across AFDB50 sequence clusters, and shuffles the output into stripes. The screening budget is 500,000 candidates per part across 128 parts. The AFDB audit records the achieved positive-pair count. UniRef50 preparation covers all 51.1 million previously unread source rows, including the unused portion of the earlier smoke bucket. Screening and the development split determine how many reach the training stream.
+
+At startup, the trainer times global batches of 672 and 1,344 pairs from the same checkpoint and input stream. It uses 1,344 when it fits and sustains at least 95% of the smaller batch’s pairs per second. Both layouts include the masked-residue step in timing. The contrastive loss gives extra weight to high-cosine in-batch negatives using Sentence Transformers’ built-in hardness weight of 1 on the query-to-document direction. The sampler excludes other pairs that share a Foldseek group, encoded sequence or known AFDB50 cluster. Final benchmarks assess these changes together.
+
+| Work | Slurm job | Output under `/storage/users/ddofer/protsent_foundation/more/` |
+|---|---|---|
+| Screen unused UniRef50 and AFDB candidates | 62836 and 62841 | `data/train/` and shard manifests |
+| Audit AFDB pairs against the prior draw and protected groups | 62842 | `data/afdb_audit.json` |
+| Time the batch sizes and train | 62843 | `batch-choice-*.json`, `plan.json`, checkpoints and `latest.json` |
+| Score development tasks and lock the last advanced checkpoint | 62844 | `dev_eval/` and `selected.json` |
+| Score SCOPe, MaxSim, MMseqs2 and frozen feature transfer | 62845 and 62846 | `final_eval/` and `transfer_eval/` |
+
+The CPU watcher (62847) adjusts the pending training request to 2, 4, 6 or 7 B300s. Training reserves time for the final benchmarks by stopping before 02:00 Israel time on December 13, 2026. A saved partial checkpoint is eligible for evaluation. Compare the same tests in the original and continuation run directories. [Batch pilot](../../../campaign/foundation_batch_pilot.py) · [Training and resume](../../../campaign/foundation_more_stage.py)
+
+To reproduce on another cluster, use the same pinned data, environment and original bulk checkpoint. Run `campaign.foundation_more_mlm --bucket` for buckets 32–127 and `campaign.foundation_more_data draw --task` for tasks 0–127. Both Python modules take `--run ROOT --threads N`. Run `campaign.foundation_more_data audit --run ROOT` when all parts finish. The CPU batch wrapper accepts a shared code checkout through `FOUNDATION_PREP_CODE` and its Python through `FOUNDATION_PREP_PYTHON`. Submit `campaign/foundation_stage.sbatch more ROOT` for training and add `--eval` for development. The final and transfer batch scripts take `ROOT/more`. Set `PROTSENT_TRAIN_UNTIL` to an ISO 8601 timestamp with a UTC offset for a future run.
