@@ -1,0 +1,45 @@
+{
+  "task": "material_production",
+  "task_name": "Material Production",
+  "problem_type": "binary",
+  "main_metric": "AUC",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 23339,
+  "n_test": 4791,
+  "n_unique_inputs": 28083,
+  "train_sha256": "b6eab6b45e96da8291a4fb15d69eb1ee00c0895631655b1f63fb7e302f51cf71",
+  "test_sha256": "80cd62239e4d3b3b71e3b07d87a7a151be33932b21628259144a7678f2c1f884",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.7637236485076184,
+      "F1": 0.8361320208453966,
+      "AUC": 0.768198688700428,
+      "AP": 0.844059630487856
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.7582968065122104,
+      "F1": 0.8318327040371769,
+      "AUC": 0.7622479137475409,
+      "AP": 0.8407760381344992
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.7612189522020455,
+      "F1": 0.8343469446857805,
+      "AUC": 0.7720105531310546,
+      "AP": 0.8469313357055744
+    }
+  },
+  "runtime_seconds": 143.92553971000598
+}

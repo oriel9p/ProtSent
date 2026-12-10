@@ -1,0 +1,42 @@
+{
+  "task": "remote_homology",
+  "task_name": "Remote Homology (Fold)",
+  "problem_type": "multiclass",
+  "main_metric": "Accuracy",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 12312,
+  "n_test": 3244,
+  "n_unique_inputs": 15555,
+  "train_sha256": "e244fb79efa62c8c16c9898bdf2cb838c47301e479e458619101cea3d06eedb4",
+  "test_sha256": "97b704e392d1068f40968f295fc3fa036e7a14904adbcf062210fc481722832e",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.6803329223181258,
+      "F1_Macro": 0.43466318713907015,
+      "F1_Weighted": 0.6623599949983694
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.6979038224414303,
+      "F1_Macro": 0.4473167664605524,
+      "F1_Weighted": 0.6832876909413945
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.7422934648581998,
+      "F1_Macro": 0.4788174178416177,
+      "F1_Weighted": 0.7325054269654757
+    }
+  },
+  "runtime_seconds": 48.8880076490168
+}

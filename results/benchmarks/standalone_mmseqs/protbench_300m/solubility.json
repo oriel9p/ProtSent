@@ -1,0 +1,45 @@
+{
+  "task": "solubility",
+  "task_name": "Solubility (DeepSol)",
+  "problem_type": "binary",
+  "main_metric": "AUC",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 62478,
+  "n_test": 2001,
+  "n_unique_inputs": 64479,
+  "train_sha256": "87a40a04ea2f6873fe370e5a18a26dc5715dc9c2a5984aae2dd4cbcf393f5754",
+  "test_sha256": "7713ffa6210b005735f48f8c7ad8d81812eed236c5d814495fd77678ba5d0526",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.5182408795602199,
+      "F1": 0.473224043715847,
+      "AUC": 0.5309475524475524,
+      "AP": 0.515408904811011
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.5227386306846576,
+      "F1": 0.4755628775398133,
+      "AUC": 0.5321143856143856,
+      "AP": 0.5177113068473523
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.49075462268865566,
+      "F1": 0.43732744340143564,
+      "AUC": 0.4953001998001998,
+      "AP": 0.4964198089419017
+    }
+  },
+  "runtime_seconds": 311.56917307601543
+}

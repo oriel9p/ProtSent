@@ -1,0 +1,39 @@
+{
+  "task": "cloning_clf",
+  "task_name": "Cloning Classification",
+  "problem_type": "regression",
+  "main_metric": "Spearman",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 23375,
+  "n_test": 4791,
+  "n_unique_inputs": 28116,
+  "train_sha256": "37b74455e527d310fa92febb3caa342b1145646edbdea8e085206b85eaad67dd",
+  "test_sha256": "2a271c17285cb7e99923dfd8b782d8c839bb8e20c2c174494375f81e1886a375",
+  "metrics": {
+    "pooled_euclidean": {
+      "MSE": 0.2344905957930379,
+      "Spearman": 0.37050020519516336
+    },
+    "pooled_cosine": {
+      "MSE": 0.23075674296713747,
+      "Spearman": 0.37784910660619053
+    },
+    "white_fp16_maxsim": {
+      "MSE": 0.22943481991697395,
+      "Spearman": 0.3832196668141695
+    }
+  },
+  "runtime_seconds": 144.14301431301283
+}

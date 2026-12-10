@@ -1,0 +1,39 @@
+{
+  "task": "variant_effect",
+  "task_name": "Variant Effect (GB1)",
+  "problem_type": "regression",
+  "main_metric": "Spearman",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 6289,
+  "n_test": 1745,
+  "n_unique_inputs": 8034,
+  "train_sha256": "0c29002a1f689b67fae88105f6c6d00f2fc3d8bb51dc4c99d6c938c0056edb4f",
+  "test_sha256": "ec73e3be2ab5d6533cc80badc54936350beb7d7a71cee2a492010e8cedd5e7a1",
+  "metrics": {
+    "pooled_euclidean": {
+      "MSE": 0.5945969804074235,
+      "Spearman": 0.8205653062167135
+    },
+    "pooled_cosine": {
+      "MSE": 0.6068489680619592,
+      "Spearman": 0.8196059853213232
+    },
+    "white_fp16_maxsim": {
+      "MSE": 0.5612871537795556,
+      "Spearman": 0.8315686158228168
+    }
+  },
+  "runtime_seconds": 37.17984152099234
+}

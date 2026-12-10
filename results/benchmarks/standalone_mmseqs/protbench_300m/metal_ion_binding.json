@@ -1,0 +1,45 @@
+{
+  "task": "metal_ion_binding",
+  "task_name": "Metal Ion Binding",
+  "problem_type": "binary",
+  "main_metric": "AUC",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 6000,
+  "n_test": 1332,
+  "n_unique_inputs": 7326,
+  "train_sha256": "a9062ee5847d1cc55d8fb6a2aa8f92cdeb4eb69316c10dd0cda79c063cc9eab2",
+  "test_sha256": "d70ea24ca479e91a5b56fad6c64ba177f169fc879191f74fbc6835d7ef660d18",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.7680180180180181,
+      "F1": 0.771280532938564,
+      "AUC": 0.8284951618284953,
+      "AP": 0.7882835628693016
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.7837837837837838,
+      "F1": 0.7853949329359166,
+      "AUC": 0.8381185239293347,
+      "AP": 0.7928777850944893
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.7815315315315315,
+      "F1": 0.787746170678337,
+      "AUC": 0.8399446744041339,
+      "AP": 0.796701505258397
+    }
+  },
+  "runtime_seconds": 42.335085692990106
+}

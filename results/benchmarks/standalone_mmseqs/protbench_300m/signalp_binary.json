@@ -1,0 +1,45 @@
+{
+  "task": "signalp_binary",
+  "task_name": "Signal Peptide Prediction (SignalP/ProteinBERT)",
+  "problem_type": "binary",
+  "main_metric": "AUC",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 16606,
+  "n_test": 4152,
+  "n_unique_inputs": 20758,
+  "train_sha256": "7475ab3dc402607ad69094c67adf6ab699f80079dc046339c6e831711a22204c",
+  "test_sha256": "04303c0afc53f80487e24f6ba728eb9e171cb5fb92e2d33ed6af10d9f9c3824c",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.978082851637765,
+      "F1": 0.9323420074349442,
+      "AUC": 0.9819870299619653,
+      "AP": 0.9504353695020913
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.9788053949903661,
+      "F1": 0.9345238095238095,
+      "AUC": 0.9815393239062663,
+      "AP": 0.9452218753217911
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.9797687861271677,
+      "F1": 0.9376854599406528,
+      "AUC": 0.9848641652574982,
+      "AP": 0.9524663133620251
+    }
+  },
+  "runtime_seconds": 32.66245571701438
+}

@@ -1,0 +1,39 @@
+{
+  "task": "optimal_ph",
+  "task_name": "Optimal pH",
+  "problem_type": "regression",
+  "main_metric": "Spearman",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 7124,
+  "n_test": 1971,
+  "n_unique_inputs": 9022,
+  "train_sha256": "5db93ce6e0a17fb7e010432d3907571e80e417a278fc8b9be25e6e8adb87af62",
+  "test_sha256": "ae399d9d8f2579b79287698879b90ce403a7575a8c4c61018be08e4538ff0692",
+  "metrics": {
+    "pooled_euclidean": {
+      "MSE": 0.7672386831275719,
+      "Spearman": 0.6117914735518304
+    },
+    "pooled_cosine": {
+      "MSE": 0.7734866959806076,
+      "Spearman": 0.605600136699729
+    },
+    "white_fp16_maxsim": {
+      "MSE": 0.7332339816224138,
+      "Spearman": 0.6175786815264338
+    }
+  },
+  "runtime_seconds": 64.58099219301948
+}

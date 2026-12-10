@@ -1,0 +1,17 @@
+task,n_train,n_test,test_in_whitening_fit,test_in_gallery
+binary_subcellular_localization,5184,1749,0,0
+cloning_clf,23375,4791,0,45
+enzyme_catalytic_efficiency,13470,1684,0,1143
+fluorescence,21446,27217,0,0
+material_production,23339,4791,0,45
+metal_ion_binding,6000,1332,0,0
+optimal_ph,7124,1971,0,20
+profet_np_sp_cleaved,2727,337,0,0
+remote_homology,12312,3244,0,0
+signalp_binary,16606,4152,0,0
+solubility,62478,2001,0,0
+stability,53614,12851,0,26
+subcellular_loc,6622,1842,0,0
+temperature_stability,100000,73205,0,0
+thermostability,5377,1345,0,38
+variant_effect,6289,1745,0,0

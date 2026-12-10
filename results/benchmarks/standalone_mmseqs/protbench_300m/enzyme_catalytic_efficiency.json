@@ -1,0 +1,39 @@
+{
+  "task": "enzyme_catalytic_efficiency",
+  "task_name": "Enzyme Catalytic Efficiency",
+  "problem_type": "regression",
+  "main_metric": "Spearman",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 13470,
+  "n_test": 1684,
+  "n_unique_inputs": 7362,
+  "train_sha256": "ab6ca76fece3272fc59fe00262ec702bf3c08389f012f260eae6b1ccd0b8567c",
+  "test_sha256": "20e46aa8f954c64fda36ef0717445f10df5f77e5d111a8edd9eb0040fbde52fa",
+  "metrics": {
+    "pooled_euclidean": {
+      "MSE": 14.032973150106718,
+      "Spearman": 0.682488166871119
+    },
+    "pooled_cosine": {
+      "MSE": 13.871391151456193,
+      "Spearman": 0.6873753702003945
+    },
+    "white_fp16_maxsim": {
+      "MSE": 13.795522583652314,
+      "Spearman": 0.6907422028921718
+    }
+  },
+  "runtime_seconds": 51.36197627498768
+}

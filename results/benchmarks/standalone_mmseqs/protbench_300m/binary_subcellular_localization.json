@@ -1,0 +1,45 @@
+{
+  "task": "binary_subcellular_localization",
+  "task_name": "Binary Subcellular Localization",
+  "problem_type": "binary",
+  "main_metric": "AUC",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 5184,
+  "n_test": 1749,
+  "n_unique_inputs": 6907,
+  "train_sha256": "c98378be34f09bd32dcbc36a2d642ba704fec5896964fffdf7df1a4caf4bcc84",
+  "test_sha256": "847502e23b32f90275cd249196ce16f93a54bc1210cd65714630723398a0438b",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.8336192109777015,
+      "F1": 0.8567208271787297,
+      "AUC": 0.8866016552100586,
+      "AP": 0.8708892372885401
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.8387650085763293,
+      "F1": 0.8614931237721022,
+      "AUC": 0.8996592450679503,
+      "AP": 0.8859690913525019
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.8513436249285306,
+      "F1": 0.8716683119447186,
+      "AUC": 0.9060649561580718,
+      "AP": 0.8904894380465558
+    }
+  },
+  "runtime_seconds": 53.98443125499762
+}

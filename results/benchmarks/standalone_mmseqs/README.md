@@ -2,6 +2,8 @@
 
 ProtSent-ESMC-300M retrieved the correct SCOPe-40 family first for **82.2%** of eligible queries. Its raw pooled vectors select 30 candidates. For each candidate, the model finds the closest target residue to each query residue and sums their cosine similarities (MaxSim). Whitening the residue vectors on held-out Pfam domains raised mean average precision (MAP) to **0.798**. Indexed GPU MMseqs2 reached **73.9%** family R@1 on the same gallery. The model's paired lead was **8.3 percentage points** (95% interval 6.3 to 10.3). [Whitening results](whitening.json) · [Indexed MMseqs2 scores and timings](mmseqs_timing.json)
 
+In post-submission ProtBench tests, the same reranker raised fold-classification accuracy from 69.8% to 74.2% on the combined TAPE holdouts. It reduced solubility AUC and temperature-stability accuracy. [ProtBench results and paired intervals](protbench_300m/README.md)
+
 | Method | Family R@1 | Family MAP |
 |---|---:|---:|
 | MMseqs2, published single-pass settings, strict scoring | 65.6% | 0.404 |

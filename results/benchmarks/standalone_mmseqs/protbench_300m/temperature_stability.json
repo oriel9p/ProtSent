@@ -1,0 +1,42 @@
+{
+  "task": "temperature_stability",
+  "task_name": "Temperature Stability",
+  "problem_type": "multiclass",
+  "main_metric": "Accuracy",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 100000,
+  "n_test": 73205,
+  "n_unique_inputs": 173205,
+  "train_sha256": "2df2dd262a9056e95b0b77e0c5012d7c341c7a70289539f0f190023c8e818f04",
+  "test_sha256": "b0d0bef08d5673a658f5263bcead8bdab30d318f100f8a6493d527c681bdf243",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.8569360016392323,
+      "F1_Macro": 0.8569085474822733,
+      "F1_Weighted": 0.8568470057675123
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.8567720784099446,
+      "F1_Macro": 0.8567138284670495,
+      "F1_Weighted": 0.85662412513358
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.8270883136397787,
+      "F1_Macro": 0.8266910163246886,
+      "F1_Weighted": 0.8264333681657157
+    }
+  },
+  "runtime_seconds": 833.7625806260039
+}

@@ -1,0 +1,39 @@
+{
+  "task": "fluorescence",
+  "task_name": "Fluorescence (TAPE)",
+  "problem_type": "regression",
+  "main_metric": "Spearman",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 21446,
+  "n_test": 27217,
+  "n_unique_inputs": 48663,
+  "train_sha256": "062a7eb568074551694077d34037559686dbbd479f5b474e93f3db83fb9fcf54",
+  "test_sha256": "6ff780310e44c379bc73b4cdd6610cb168ec8247cccd8d6c472f86f77b6debf1",
+  "metrics": {
+    "pooled_euclidean": {
+      "MSE": 1.5333063171505368,
+      "Spearman": 0.45217131025575846
+    },
+    "pooled_cosine": {
+      "MSE": 1.535916404785934,
+      "Spearman": 0.4517636826123722
+    },
+    "white_fp16_maxsim": {
+      "MSE": 1.635532118508161,
+      "Spearman": 0.47815135997013947
+    }
+  },
+  "runtime_seconds": 200.6722278520174
+}

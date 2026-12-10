@@ -1,0 +1,39 @@
+{
+  "task": "thermostability",
+  "task_name": "Thermostability (FLIP)",
+  "problem_type": "regression",
+  "main_metric": "Spearman",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_random_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 5377,
+  "n_test": 1345,
+  "n_unique_inputs": 6620,
+  "train_sha256": "6440b5005b88719bf6ecd7a2dd9acacd8a7153ae7ee9236e387ba36b4cf1e4cb",
+  "test_sha256": "8b01f10b32e332bc5bf0b2248f26bbdecca245e3c7456ce6c2d18580adf5aeaf",
+  "metrics": {
+    "pooled_euclidean": {
+      "MSE": 0.03581573817882793,
+      "Spearman": 0.46471386280507804
+    },
+    "pooled_cosine": {
+      "MSE": 0.03555419495621648,
+      "Spearman": 0.46721349911923094
+    },
+    "white_fp16_maxsim": {
+      "MSE": 0.034251240538802956,
+      "Spearman": 0.48416599477587297
+    }
+  },
+  "runtime_seconds": 85.94362940601422
+}

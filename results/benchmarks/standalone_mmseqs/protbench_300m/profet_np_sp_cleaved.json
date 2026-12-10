@@ -1,0 +1,45 @@
+{
+  "task": "profet_np_sp_cleaved",
+  "task_name": "Neuropeptide Precursor Prediction (ProFET/NeuroPID)",
+  "problem_type": "binary",
+  "main_metric": "AUC",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 2727,
+  "n_test": 337,
+  "n_unique_inputs": 3064,
+  "train_sha256": "b7bbc65255105928014e8485a9386a94d2b1def0313414252a5b1d2e7f5719d0",
+  "test_sha256": "f35f7ad9155f28a69dc3411d6e079239d25a0bbf53fd954b868c3b21b29d15f3",
+  "metrics": {
+    "pooled_euclidean": {
+      "Accuracy": 0.9584569732937686,
+      "F1": 0.9698275862068966,
+      "AUC": 0.9698891625615763,
+      "AP": 0.975539874797605
+    },
+    "pooled_cosine": {
+      "Accuracy": 0.9554896142433235,
+      "F1": 0.9676025917926566,
+      "AUC": 0.9668719211822661,
+      "AP": 0.9735385254884323
+    },
+    "white_fp16_maxsim": {
+      "Accuracy": 0.9614243323442137,
+      "F1": 0.9719222462203023,
+      "AUC": 0.9774220032840724,
+      "AP": 0.981568808220243
+    }
+  },
+  "runtime_seconds": 19.12091782997595
+}

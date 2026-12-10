@@ -1,0 +1,39 @@
+{
+  "task": "stability",
+  "task_name": "Stability (Biomap)",
+  "problem_type": "regression",
+  "main_metric": "Spearman",
+  "protocol": {
+    "requested_eval_split": "test",
+    "resolved_eval_split": "test",
+    "eval_strategy": "test_split",
+    "cv_fallback": false
+  },
+  "smoke": false,
+  "checkpoint": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+  "residue_fit_sha256": "54a80ee609d43846f2ee65ed7cbc8201ab41a413e3db4ba3e01d81c8c2aaa990",
+  "shortlist_k": 30,
+  "knn_k": 3,
+  "residue_cap": 1022,
+  "encoder_dtype": "float32",
+  "n_train": 53614,
+  "n_test": 12851,
+  "n_unique_inputs": 66396,
+  "train_sha256": "95ae2a7c388e41ef044bb3f74cb01ec544818082f0de8ae60f70ef715092e6b2",
+  "test_sha256": "138dc73c8fd4434fd34990f1a23ee5366c0396574c62ba0da7441eac2da6ad42",
+  "metrics": {
+    "pooled_euclidean": {
+      "MSE": 0.15895444939669914,
+      "Spearman": 0.5246007895050006
+    },
+    "pooled_cosine": {
+      "MSE": 0.1549460357823142,
+      "Spearman": 0.5438891287125389
+    },
+    "white_fp16_maxsim": {
+      "MSE": 0.14646529691033217,
+      "Spearman": 0.538016968175503
+    }
+  },
+  "runtime_seconds": 83.64499831100693
+}
