@@ -1,6 +1,6 @@
 {
   "calibration": "Per-checkpoint pooled embeddings of solubility training proteins, without labels",
-  "evaluation": "AFDB development gallery, leave-one-out cosine ranking; vanilla also evaluated on solubility validation",
+  "evaluation": "AFDB development gallery, leave-one-out cosine ranking. Solubility validation uses refitted probes for the whitening comparisons and the saved unwhitened predictions for the comparison between readouts.",
   "whitening": "Full-rank PCA whitening, covariance eigenvalue floor 1e-5",
   "uncertainty": "AFDB paired bootstrap over Foldseek groups, query-weighted mean. Solubility uses paired DeLong.",
   "interval_format": [
@@ -174,6 +174,67 @@
             0.0037914691943127963
           ]
         }
+      },
+      "solubility_linear_probes": {
+        "projected_search_vector": {
+          "probe": "Standardized logistic regression, trained separately per readout",
+          "validation_digest": "afe08beac45c7fecb9786d70c25cd706dbea5a8b4c763b1fa2f648dbce8c75af",
+          "train_proteins": 4096,
+          "validation_proteins": 6934,
+          "auc": {
+            "raw": 0.6716724564958667,
+            "whitened": 0.6678212106218044
+          },
+          "paired_delong_change_from_raw": [
+            -0.00385124587406227,
+            -0.004814044736773515,
+            -0.0028884470113510253
+          ]
+        },
+        "residue_mean": {
+          "probe": "Standardized logistic regression, trained separately per readout",
+          "validation_digest": "afe08beac45c7fecb9786d70c25cd706dbea5a8b4c763b1fa2f648dbce8c75af",
+          "train_proteins": 4096,
+          "validation_proteins": 6934,
+          "auc": {
+            "raw": 0.67201481607711,
+            "whitened": 0.6680052224806885
+          },
+          "paired_delong_change_from_raw": [
+            -0.004009593596421612,
+            -0.004999479540274722,
+            -0.0030197076525685027
+          ]
+        }
+      },
+      "cached_unwhitened_readouts": {
+        "residue_mean": {
+          "afdb_map": 0.9346219474058233,
+          "afdb_r1": 0.9686907020872866,
+          "solubility_auc": 0.6720753834393091
+        },
+        "projected_search_vector": {
+          "afdb_map": 0.939559143266102,
+          "afdb_r1": 0.9710626185958254,
+          "solubility_auc": 0.6716650566698353
+        }
+      },
+      "paired_projected_minus_residue_mean": {
+        "afdb_map": [
+          0.004937195860278851,
+          0.002386852610598323,
+          0.007626209475349643
+        ],
+        "afdb_r1": [
+          0.0023719165085388993,
+          -0.0014436958614051972,
+          0.006573389441265871
+        ],
+        "solubility_auc": [
+          -0.0004103267694737234,
+          -0.0007404602057229791,
+          -8.01933332244676e-05
+        ]
       }
     },
     "archived-protsent300": {
