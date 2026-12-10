@@ -359,6 +359,13 @@ def main():
         if not args.vanilla or not args.archived:
             ap.error("--stages requires --vanilla and --archived reference results")
         decision = select_stages(args.stages, [args.vanilla, args.archived])
+        checkpoint = Path(decision["checkpoint"]).resolve()
+        run_root = args.output.parent.resolve()
+        if checkpoint.is_relative_to(run_root):
+            decision["checkpoint_relative"] = str(checkpoint.relative_to(run_root))
+        decision["checkpoint_sha256"] = decision["stages"][decision["winner"]][
+            "report"
+        ]["checkpoint_sha256"]
     else:
         if args.vanilla or args.archived:
             ap.error("--vanilla and --archived are used with --stages")
@@ -371,6 +378,7 @@ def main():
     ) as tmp:
         json.dump(decision, tmp, indent=2, sort_keys=True)
         tmp.write("\n")
+        os.fchmod(tmp.fileno(), 0o640)
     os.replace(tmp.name, args.output)
     print(decision["winner"], decision["reason"], decision["checkpoint"])
 

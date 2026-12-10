@@ -1,0 +1,315 @@
+{
+  "arms": {
+    "direct": {
+      "checkpoint_sha256": "879b3485d0c2753ab63dc00504c6202c5b349cdaae33ca46dd4db7ac1e25a1a3",
+      "max_input_tokens": 512,
+      "model": "/storage/users/ddofer/protsent_foundation/direct/checkpoint-00000144",
+      "projection": false,
+      "tasks": {
+        "afdb": {
+          "groups": 512,
+          "proteins": 2108,
+          "scores": {
+            "features": {
+              "map": 0.8788730443573547,
+              "r1": 0.9307400379506642
+            }
+          },
+          "validation_digest": "f968ea570728728911a9eb749cb623a7d39b99854961e3d1bb8b30fd2f9d5b56"
+        },
+        "disprot": {
+          "metric": "mcc",
+          "scores": {
+            "features": 0.4074623628717651
+          },
+          "train_digest": "a51c4a26260214d43d856d4db5706ede7f73f865fb3ffa06a77666258cc34cb7",
+          "train_proteins": 512,
+          "validation_class_counts": [
+            94311,
+            26390
+          ],
+          "validation_digest": "b2767827bd52a1ba5594b0fea2d7e055d5c6087b2fecc7656218804141728209",
+          "validation_proteins": 337
+        },
+        "solubility": {
+          "metric": "auc",
+          "scores": {
+            "features": 0.6843422846419647
+          },
+          "train_digest": "e03895c1ecf5eaf361ce3157c30d0f5d572482ae8836a6092cf58204a543a0de",
+          "train_proteins": 4096,
+          "validation_class_counts": [
+            4042,
+            2892
+          ],
+          "validation_digest": "afe08beac45c7fecb9786d70c25cd706dbea5a8b4c763b1fa2f648dbce8c75af",
+          "validation_proteins": 6934
+        }
+      }
+    },
+    "projected": {
+      "checkpoint_sha256": "7fd154de0cbfcfee12a48de1e9ec1caf21ddc7c62057659270e6b185d1885246",
+      "max_input_tokens": 512,
+      "model": "/storage/users/ddofer/protsent_foundation/projected/checkpoint-00000144",
+      "projection": true,
+      "tasks": {
+        "afdb": {
+          "groups": 512,
+          "proteins": 2108,
+          "scores": {
+            "features": {
+              "map": 0.8768646586327317,
+              "r1": 0.933111954459203
+            },
+            "search": {
+              "map": 0.8821397453648907,
+              "r1": 0.9345351043643264
+            }
+          },
+          "validation_digest": "f968ea570728728911a9eb749cb623a7d39b99854961e3d1bb8b30fd2f9d5b56"
+        },
+        "disprot": {
+          "metric": "mcc",
+          "scores": {
+            "features": 0.41977673110450064
+          },
+          "train_digest": "a51c4a26260214d43d856d4db5706ede7f73f865fb3ffa06a77666258cc34cb7",
+          "train_proteins": 512,
+          "validation_class_counts": [
+            94311,
+            26390
+          ],
+          "validation_digest": "b2767827bd52a1ba5594b0fea2d7e055d5c6087b2fecc7656218804141728209",
+          "validation_proteins": 337
+        },
+        "solubility": {
+          "metric": "auc",
+          "scores": {
+            "features": 0.6873630390580783,
+            "search": 0.687310085389715
+          },
+          "train_digest": "e03895c1ecf5eaf361ce3157c30d0f5d572482ae8836a6092cf58204a543a0de",
+          "train_proteins": 4096,
+          "validation_class_counts": [
+            4042,
+            2892
+          ],
+          "validation_digest": "afe08beac45c7fecb9786d70c25cd706dbea5a8b4c763b1fa2f648dbce8c75af",
+          "validation_proteins": 6934
+        }
+      }
+    }
+  },
+  "bootstrap_resamples": 5000,
+  "checkpoint": "/storage/users/ddofer/protsent_foundation/projected/checkpoint-00000144",
+  "margin": 0.005,
+  "matched_training_exposure": {
+    "matched_progress": {
+      "1": {
+        "global_pair_sha256": "845ecdf82665f8a8f49ed6c984025e485c04266fa67463af0d1338fab731d665",
+        "mlm_offset": 2048,
+        "mlm_tokens": 246474,
+        "pair_tokens": 246094,
+        "pairs_offset": 1355
+      },
+      "12": {
+        "global_pair_sha256": "2f154ac506a1499bc4149e6efb639dd3955f4e1937ca3b4950e541f48636ad28",
+        "mlm_offset": 16384,
+        "mlm_tokens": 3049914,
+        "pair_tokens": 3049582,
+        "pairs_offset": 8660
+      },
+      "24": {
+        "global_pair_sha256": "16fe3d035c947d3fc3c1850762cd91c27b26da02c61e13699abd3439e13ca231",
+        "mlm_offset": 30720,
+        "mlm_tokens": 6299102,
+        "pair_tokens": 6298933,
+        "pairs_offset": 16665
+      },
+      "36": {
+        "global_pair_sha256": "5e905ca5e19688a9886dc94b7deeb96551d5b58f9a30d2a63d007e00c64a88ea",
+        "mlm_offset": 45056,
+        "mlm_tokens": 9574416,
+        "pair_tokens": 9574375,
+        "pairs_offset": 24742
+      },
+      "48": {
+        "global_pair_sha256": "5105e3556706b602b6d00ab3f87cb9468f6bd9fa28f97fb3d5b2665fe2b7285c",
+        "mlm_offset": 57344,
+        "mlm_tokens": 12684105,
+        "pair_tokens": 12683691,
+        "pairs_offset": 32793
+      },
+      "60": {
+        "global_pair_sha256": "f0ea5dd6512cd629f629088428427359d8023de70b9f2082989eeacab5dce6ed",
+        "mlm_offset": 71680,
+        "mlm_tokens": 15989596,
+        "pair_tokens": 15989419,
+        "pairs_offset": 40882
+      },
+      "72": {
+        "global_pair_sha256": "6fb42a0bfeef5d542fa3cbe5c1daca46aaca7b1f7cbb6bfab8900457f9251a9b",
+        "mlm_offset": 83968,
+        "mlm_tokens": 19206103,
+        "pair_tokens": 19206082,
+        "pairs_offset": 48985
+      },
+      "84": {
+        "global_pair_sha256": "62a2f4e522f4e9f6a0dafc3c087b7b195e28d943623656c2543ab67295754ec6",
+        "mlm_offset": 98304,
+        "mlm_tokens": 22413286,
+        "pair_tokens": 22413011,
+        "pairs_offset": 56999
+      },
+      "96": {
+        "global_pair_sha256": "e0cc671650074fbdd0b16b1ed8aab839e071782d2df178578efdcc9e6fcfd6a8",
+        "mlm_offset": 114688,
+        "mlm_tokens": 25779931,
+        "pair_tokens": 25779546,
+        "pairs_offset": 65042
+      },
+      "108": {
+        "global_pair_sha256": "2be8cde12bac098c878295e08c7afdbef01aa46f3e02d4e70b64be076794c36e",
+        "mlm_offset": 126976,
+        "mlm_tokens": 28872916,
+        "pair_tokens": 28872776,
+        "pairs_offset": 73156
+      },
+      "120": {
+        "global_pair_sha256": "fb1a26df4a86a333a3bc2b13baebcd7a8c4f0895e801842b7782cd49302a19bb",
+        "mlm_offset": 141312,
+        "mlm_tokens": 32121687,
+        "pair_tokens": 32121338,
+        "pairs_offset": 81234
+      },
+      "132": {
+        "global_pair_sha256": "ec7ca81b54b13f9b9e2a660a9ec02236de6811b880c0faeadc5464351f6cfa84",
+        "mlm_offset": 155648,
+        "mlm_tokens": 35428541,
+        "pair_tokens": 35428501,
+        "pairs_offset": 89299
+      },
+      "144": {
+        "global_pair_sha256": "c4757f353a7fb9f453ddfde696ee55de1d574611e01c6033803f458eb9c7d37d",
+        "mlm_offset": 169984,
+        "mlm_tokens": 38582301,
+        "pair_tokens": 38582286,
+        "pairs_offset": 97360
+      }
+    },
+    "mlm_tokens": 38582301,
+    "pair_tokens": 38582286,
+    "step": 144
+  },
+  "metrics": {
+    "afdb": {
+      "delta": 0.00326670100753597,
+      "direct": 0.8788730443573547,
+      "material_gain": false,
+      "paired_95_ci": [
+        -0.001012642358571414,
+        0.007211224906095333
+      ],
+      "projected": 0.8821397453648907,
+      "retained": true
+    },
+    "disprot": {
+      "delta": 0.012314368232735518,
+      "direct": 0.4074623628717651,
+      "material_gain": true,
+      "paired_95_ci": [
+        0.0015156881899220339,
+        0.02335891346975971
+      ],
+      "projected": 0.41977673110450064,
+      "retained": true
+    },
+    "solubility": {
+      "delta": 0.0030207544161134914,
+      "direct": 0.6843422846419647,
+      "material_gain": false,
+      "paired_95_ci": [
+        -0.0023061875953226387,
+        0.008347696427549622
+      ],
+      "projected": 0.6873630390580783,
+      "retained": true
+    }
+  },
+  "point_retention_margin": 0.01,
+  "reason": "projected improves disprot and retains the other outcomes.",
+  "seed": 19,
+  "selected_minus_reference": {
+    "archived-protsent300": {
+      "afdb": {
+        "archived-protsent300": 0.9365493744706531,
+        "delta": -0.05440962910576245,
+        "material_gain": false,
+        "paired_95_ci": [
+          -0.06697396315968436,
+          -0.04245265519129614
+        ],
+        "projected": 0.8821397453648907,
+        "retained": false
+      },
+      "disprot": {
+        "archived-protsent300": 0.3555945951833916,
+        "delta": 0.06418213592110905,
+        "material_gain": true,
+        "paired_95_ci": [
+          0.023046762457238693,
+          0.10533738486798443
+        ],
+        "projected": 0.41977673110450064,
+        "retained": true
+      },
+      "solubility": {
+        "archived-protsent300": 0.6719390213272397,
+        "delta": 0.01542401773083868,
+        "material_gain": true,
+        "paired_95_ci": [
+          0.0005932789843362037,
+          0.030254756477341153
+        ],
+        "projected": 0.6873630390580783,
+        "retained": true
+      }
+    },
+    "vanilla-esmc300": {
+      "afdb": {
+        "delta": 0.3221409057753807,
+        "material_gain": true,
+        "paired_95_ci": [
+          0.297095169001185,
+          0.3472615069260635
+        ],
+        "projected": 0.8821397453648907,
+        "retained": true,
+        "vanilla-esmc300": 0.55999883958951
+      },
+      "disprot": {
+        "delta": -0.002113270588501026,
+        "material_gain": false,
+        "paired_95_ci": [
+          -0.026603851329005834,
+          0.022538853185883938
+        ],
+        "projected": 0.41977673110450064,
+        "retained": true,
+        "vanilla-esmc300": 0.42189000169300167
+      },
+      "solubility": {
+        "delta": -0.018832728344088334,
+        "material_gain": false,
+        "paired_95_ci": [
+          -0.029878483092975583,
+          -0.007786973595201087
+        ],
+        "projected": 0.6873630390580783,
+        "retained": false,
+        "vanilla-esmc300": 0.7061957674021666
+      }
+    }
+  },
+  "winner": "projected"
+}

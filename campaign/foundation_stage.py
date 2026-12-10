@@ -90,8 +90,17 @@ def main():
     )
     parser.add_argument("root", type=Path)
     parser.add_argument("stage", nargs="?", choices=("first-draw", "bulk", "annealed"))
+    parser.add_argument(
+        "--through", type=int, help="First-draw cycle to save while new shards arrive"
+    )
     args = parser.parse_args()
     root, action = args.root.resolve(), args.action
+    if args.through is not None and (
+        action != "first-draw" or not 144 < args.through <= WARM_STAGE_END
+    ):
+        parser.error(
+            f"--through requires first-draw and a cycle in (144, {WARM_STAGE_END}]"
+        )
     dev = root / "dev_eval"
     decision = root / "decision.json"
     if action == "select-arm":
@@ -157,8 +166,9 @@ def main():
     )
     options = []
     if action == "first-draw":
-        resume = winner["checkpoint"]
-        end = WARM_STAGE_END
+        checkpoints = sorted((root / action).glob("checkpoint-[0-9]*"))
+        resume = checkpoints[-1] if checkpoints else winner["checkpoint"]
+        end = args.through or WARM_STAGE_END
         pair_glob = train / "pairs-[0-9]*.parquet"
     else:
         plan = budget(root)

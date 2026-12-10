@@ -474,15 +474,11 @@ def evaluate(models, scope, fit, panels, destination, batch_size, archives=None)
     }
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run", type=Path)
-    parser.add_argument("--device", default="cuda")
-    parser.add_argument("--batch-size", type=int, default=16)
-    args = parser.parse_args()
-    pointer = (args.run / "selected.json").read_bytes()
-    checkpoint = Path(json.loads(pointer)["checkpoint"])
-    checkpoint = (args.run / checkpoint).resolve()
+def locked_checkpoints(run, destination):
+    pointer = (run / "selected.json").read_bytes()
+    selected = json.loads(pointer)
+    checkpoint = Path(selected.get("checkpoint_relative", selected["checkpoint"]))
+    checkpoint = (run / checkpoint).resolve()
     if not (checkpoint / "readouts.json").is_file():
         raise ValueError(
             f"Selected checkpoint is missing foundation export metadata: {checkpoint}"
@@ -495,7 +491,11 @@ def main():
             for name, path in models.items()
         },
     }
-    destination = args.run / "final_eval"
+    expected = selected.get("checkpoint_sha256")
+    if expected and identity["encoders"]["selected"]["sha256"] != expected:
+        raise ValueError(
+            "Final checkpoint weights or configuration differ from the development selection"
+        )
     destination.mkdir(exist_ok=True)
     used = destination / "selection.json"
     if used.exists() and json.loads(used.read_text()) != identity:
@@ -503,21 +503,31 @@ def main():
             f"Final evaluation was already locked to a different selection in {destination}"
         )
     atomic_json(used, identity)
+    return models, identity
+
+
+def load_models(models, device):
+    for name, path in models.items():
+        yield (
+            name,
+            (
+                LegacyReference(path, device)
+                if name == "previous_protsent"
+                else ProteinFoundation.from_checkpoint(path, device=device).eval()
+            ),
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=Path)
+    parser.add_argument("--device", default="cuda")
+    parser.add_argument("--batch-size", type=int, default=16)
+    args = parser.parse_args()
+    destination = args.run / "final_eval"
+    models, identity = locked_checkpoints(args.run, destination)
     scope, fit = scope_and_pfam()
     panels = feature_panels()
-
-    def load_models():
-        for name, path in models.items():
-            yield (
-                name,
-                (
-                    LegacyReference(path, args.device)
-                    if name == "previous_protsent"
-                    else ProteinFoundation.from_checkpoint(
-                        path, device=args.device
-                    ).eval()
-                ),
-            )
 
     archive_files = [
         BENCH / name
@@ -537,7 +547,7 @@ def main():
         np.load(archive_files[1], allow_pickle=False) as mmseqs,
     ):
         result = evaluate(
-            load_models(),
+            load_models(models, args.device),
             scope,
             fit,
             panels,

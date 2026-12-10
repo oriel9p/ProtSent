@@ -16,17 +16,26 @@ AFDB retrieval uses 2,108 proteins from 512 Foldseek groups. Each query ranks th
 
 The new run starts from vanilla ESM-C 300M. It trains the same encoder on AFDB structural pairs with Sentence Transformers and on masked UniRef50 residues. Development results choose between applying the contrastive loss directly to the protein vector and training it through a small projection. [Recipe and measured batch performance](../../../campaign/FOUNDATION_RUN_PLAN.md)
 
+**The projected checkpoint earned the continuation.** After the same 96,768 structural pairs and matched masked-residue exposure, the projection improved residue-disorder MCC over direct training. The two arms had similar solubility and structural retrieval scores. Against archived ProtSent, this early checkpoint gave stronger frozen features on both solubility and disorder. Archived ProtSent still led on structural retrieval. [Per-task paired intervals, input digests and training exposure](pilot_selection.json)
+
+| Development measure | Direct, cycle 144 | Projected, cycle 144 | Projected minus archived ProtSent (paired 95% CI) |
+|---|---:|---:|---:|
+| Solubility, protein AUC | 0.684 | 0.687 | +0.015 [+0.001, +0.030] |
+| DisProt disorder, residue MCC | 0.407 | 0.420 | +0.064 [+0.023, +0.105] |
+| AFDB structural groups, MAP | 0.879 | 0.882 | −0.054 [−0.067, −0.042] |
+
 | Stage | Slurm job | Saved result under `/storage/users/ddofer/protsent_foundation` |
 |---|---|---|
 | Direct and projected training, 144 cycles | 62656 and 62672 direct, 62673 projected | `direct/`, `projected/` |
 | Compare the two arms on development proteins | 62675, 62676, then 62682 | `dev_eval/` and `decision.json` |
-| Continue the selected arm | 62684 first draw, 62685 bulk, 62686 anneal | `first-draw/`, `bulk/`, `annealed/` |
+| Continue the selected arm | 62705 through cycle 672, 62684 through cycle 1,600, 62685 bulk, 62686 anneal | `first-draw/`, `bulk/`, `annealed/` |
 | Score stages and select the final checkpoint | 62687–62690 | `dev_eval/` and `selected.json` |
 | Score the locked checkpoint on SCOPe, solubility and SS3 | 62693 | `final_eval/results.json`, whitening transform and predictions |
+| Score frozen protein features on localization and temperature | 62710 | `transfer_eval/results.json` and per-protein predictions |
 
 Each stage saves the native ESM-C masked model, tokenizer, pooling configuration and training cursor. An optional `projection.safetensors` supplies the search readout. Copy the checkpoint directory to use it on another machine with this repository and the pinned runtime. Training resume also needs the immutable Parquet shards at their recorded paths. Weights and source corpora live on shared storage. Git holds the training and evaluation code, reference scores and run index.
 
-For the complete comparison from another machine, copy `decision.json`, `selected.json` and `final_eval/` from the shared run after the corresponding jobs finish. The training and evaluation paths use ProtBench revision `ea5d21ddbca972cf4d0a185be523c9f708a9b84f`. [ProtBench revision](https://github.com/ddofer/ProtBench/tree/ea5d21ddbca972cf4d0a185be523c9f708a9b84f)
+For the complete comparison from another machine, copy `decision.json`, `selected.json` and both `final_eval/` and `transfer_eval/` from the shared run after the corresponding jobs finish. The training and evaluation paths use ProtBench revision `ea5d21ddbca972cf4d0a185be523c9f708a9b84f`. [ProtBench revision](https://github.com/ddofer/ProtBench/tree/ea5d21ddbca972cf4d0a185be523c9f708a9b84f)
 
 To rebuild the two training streams, use `campaign/prepare_foundation_data.py` in the pinned environment. Run `partition`, `panels` and `dev`, then run `pairs` and `expand` for each AFDB bucket 0–31 in that order. Run `mlm` for UniRef buckets 0–31 and `mlm-smoke` for the additional disjoint shard. Each command accepts `--run` and `--threads`. The final `audit` command verifies overlap, group membership, measured exposure and shard hashes. On the cluster it runs as job 62683. Set `HF_HOME` to a cache containing the pinned snapshots, `PROTSENT_DATA_DIR` to the raw AFDB and Pfam directory, and `PROTBENCH_DIR` to the prepared ProtBench checkout. Set `PROTSENT_ARCHIVED_300M` to the previous checkpoint when reproducing the final comparison on a different machine.
 
