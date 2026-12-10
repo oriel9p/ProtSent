@@ -1,0 +1,119 @@
+{
+  "archived_minus_vanilla": {
+    "afdb": {
+      "delta": 0.3765505348811431,
+      "paired_95_ci": [
+        0.34952909962038115,
+        0.4035279977589591
+      ]
+    },
+    "disprot": {
+      "delta": -0.06629540650961008,
+      "paired_95_ci": [
+        -0.10973026731351708,
+        -0.02243296263864426
+      ]
+    },
+    "solubility": {
+      "delta": -0.034256746074927014,
+      "paired_95_ci": [
+        -0.04895986844849315,
+        -0.019553623701360875
+      ]
+    }
+  },
+  "archived_protsent_300m": {
+    "checkpoint_sha256": "ee93405d07a7e91f112dd36633ac9248c7218bf9fc5b8ff697c7eac3b8dcb893",
+    "max_input_tokens": 512,
+    "model": "/storage/users/ddofer/protsent_models/protsent_esmc_300m_v2/final",
+    "projection": false,
+    "tasks": {
+      "afdb": {
+        "groups": 512,
+        "proteins": 2108,
+        "scores": {
+          "features": {
+            "map": 0.9365493744706531,
+            "r1": 0.9710626185958254
+          }
+        },
+        "validation_digest": "f968ea570728728911a9eb749cb623a7d39b99854961e3d1bb8b30fd2f9d5b56"
+      },
+      "disprot": {
+        "metric": "mcc",
+        "scores": {
+          "features": 0.3555945951833916
+        },
+        "train_digest": "a51c4a26260214d43d856d4db5706ede7f73f865fb3ffa06a77666258cc34cb7",
+        "train_proteins": 512,
+        "validation_class_counts": [
+          94311,
+          26390
+        ],
+        "validation_digest": "b2767827bd52a1ba5594b0fea2d7e055d5c6087b2fecc7656218804141728209",
+        "validation_proteins": 337
+      },
+      "solubility": {
+        "metric": "auc",
+        "scores": {
+          "features": 0.6719390213272397
+        },
+        "train_digest": "e03895c1ecf5eaf361ce3157c30d0f5d572482ae8836a6092cf58204a543a0de",
+        "train_proteins": 4096,
+        "validation_class_counts": [
+          4042,
+          2892
+        ],
+        "validation_digest": "afe08beac45c7fecb9786d70c25cd706dbea5a8b4c763b1fa2f648dbce8c75af",
+        "validation_proteins": 6934
+      }
+    }
+  },
+  "vanilla_esmc_300m": {
+    "checkpoint_sha256": "b8c655b07dc977b631df512d8a2fdc4f81fa4409ff21e1df606b27b19b427894",
+    "max_input_tokens": 512,
+    "model": "/storage/models/hf_home/hub/models--biohub--ESMC-300M/snapshots/9f21f03f410cff40d1e189d622364f1c2df59eef",
+    "projection": false,
+    "tasks": {
+      "afdb": {
+        "groups": 512,
+        "proteins": 2108,
+        "scores": {
+          "features": {
+            "map": 0.55999883958951,
+            "r1": 0.7405123339658444
+          }
+        },
+        "validation_digest": "f968ea570728728911a9eb749cb623a7d39b99854961e3d1bb8b30fd2f9d5b56"
+      },
+      "disprot": {
+        "metric": "mcc",
+        "scores": {
+          "features": 0.42189000169300167
+        },
+        "train_digest": "a51c4a26260214d43d856d4db5706ede7f73f865fb3ffa06a77666258cc34cb7",
+        "train_proteins": 512,
+        "validation_class_counts": [
+          94311,
+          26390
+        ],
+        "validation_digest": "b2767827bd52a1ba5594b0fea2d7e055d5c6087b2fecc7656218804141728209",
+        "validation_proteins": 337
+      },
+      "solubility": {
+        "metric": "auc",
+        "scores": {
+          "features": 0.7061957674021666
+        },
+        "train_digest": "e03895c1ecf5eaf361ce3157c30d0f5d572482ae8836a6092cf58204a543a0de",
+        "train_proteins": 4096,
+        "validation_class_counts": [
+          4042,
+          2892
+        ],
+        "validation_digest": "afe08beac45c7fecb9786d70c25cd706dbea5a8b4c763b1fa2f648dbce8c75af",
+        "validation_proteins": 6934
+      }
+    }
+  }
+}

@@ -2,6 +2,8 @@
 
 The [ICLR results index](results/iclr_rebuttal/README.md) identifies the primary study checkpoints and the November controls. The V1 submission below is the earlier NeurIPS version.
 
+The December 2026 ESM-C 300M run trains whole-protein and residue features with structural contrastive learning and masked modeling. The [run record](results/benchmarks/foundation_300m/README.md) links the launch, reference measurements and checkpoint selection.
+
 One row per model that has been trained or is training. The point of this file is
 that no run silently overwrites another and no results table is ambiguous about
 which checkpoint produced it.

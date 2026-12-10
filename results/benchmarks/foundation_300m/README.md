@@ -1,0 +1,46 @@
+# ProtSent-300M development benchmarks
+
+Archived ProtSent retrieves structural relatives better than the vanilla ESM-C 300M encoder. Vanilla gives better frozen features for solubility and residue disorder. These results set the reference points for continued pretraining.
+
+| Development measure | Vanilla ESM-C | Archived ProtSent | ProtSent minus vanilla (paired 95% CI) |
+|---|---:|---:|---:|
+| Solubility, protein AUC | 0.706 | 0.672 | −0.034 [−0.049, −0.020] |
+| DisProt disorder, residue MCC | 0.422 | 0.356 | −0.066 [−0.110, −0.022] |
+| AFDB structural groups, MAP | 0.560 | 0.937 | +0.377 [+0.350, +0.404] |
+
+Both encoders use the same 510-residue input cap and the same mean of residue features. The solubility probe trained on 4,096 proteins and scored 6,934 validation proteins. The disorder probe trained on 512 proteins and scored 120,701 residues from 337 validation proteins. Both use standardized logistic regression. Validation sequences that also appear in the train or test split after truncation are excluded. [Scores and input digests](reference_metrics.json)
+
+AFDB retrieval uses 2,108 proteins from 512 Foldseek groups. Each query ranks the rest by pooled cosine similarity. Recall@1 was 0.741 for vanilla and 0.971 for archived ProtSent. The new run holds out these groups. The archived model trained on AFDB and may have seen them. The AUC interval uses paired DeLong variance. The other intervals resample proteins for disorder and structural groups for retrieval.
+
+## December 10 training launch
+
+The new run starts from vanilla ESM-C 300M. It trains the same encoder on AFDB structural pairs with Sentence Transformers and on masked UniRef50 residues. Development results choose between applying the contrastive loss directly to the protein vector and training it through a small projection. [Recipe and measured batch performance](../../../campaign/FOUNDATION_RUN_PLAN.md)
+
+| Stage | Slurm job | Saved result under `/storage/users/ddofer/protsent_foundation` |
+|---|---|---|
+| Direct and projected training, 144 cycles | 62656 and 62672 direct, 62673 projected | `direct/`, `projected/` |
+| Compare the two arms on development proteins | 62675, 62676, then 62682 | `dev_eval/` and `decision.json` |
+| Continue the selected arm | 62684 first draw, 62685 bulk, 62686 anneal | `first-draw/`, `bulk/`, `annealed/` |
+| Score stages and select the final checkpoint | 62687–62690 | `dev_eval/` and `selected.json` |
+| Score the locked checkpoint on SCOPe, solubility and SS3 | 62693 | `final_eval/results.json`, whitening transform and predictions |
+
+Each stage saves the native ESM-C masked model, tokenizer, pooling configuration and training cursor. An optional `projection.safetensors` supplies the search readout. Copy the checkpoint directory to use it on another machine with this repository and the pinned runtime. Training resume also needs the immutable Parquet shards at their recorded paths. Weights and source corpora live on shared storage. Git holds the training and evaluation code, reference scores and run index.
+
+For the complete comparison from another machine, copy `decision.json`, `selected.json` and `final_eval/` from the shared run after the corresponding jobs finish. The training and evaluation paths use ProtBench revision `ea5d21ddbca972cf4d0a185be523c9f708a9b84f`. [ProtBench revision](https://github.com/ddofer/ProtBench/tree/ea5d21ddbca972cf4d0a185be523c9f708a9b84f)
+
+To rebuild the two training streams, use `campaign/prepare_foundation_data.py` in the pinned environment. Run `partition`, `panels` and `dev`, then run `pairs` and `expand` for each AFDB bucket 0–31 in that order. Run `mlm` for UniRef buckets 0–31 and `mlm-smoke` for the additional disjoint shard. Each command accepts `--run` and `--threads`. The final `audit` command verifies overlap, group membership, measured exposure and shard hashes. On the cluster it runs as job 62683. Set `HF_HOME` to a cache containing the pinned snapshots, `PROTSENT_DATA_DIR` to the raw AFDB and Pfam directory, and `PROTBENCH_DIR` to the prepared ProtBench checkout. Set `PROTSENT_ARCHIVED_300M` to the previous checkpoint when reproducing the final comparison on a different machine.
+
+## Reproduce a checkpoint evaluation
+
+From the ProtSent checkout, run the following on the cluster. Set `MODEL` to the checkpoint directory and `NAME` to a unique name.
+
+```bash
+work=/storage/users/ddofer/protsent_foundation
+sbatch --output="$work/logs/dev-%j.out" campaign/foundation_dev.sbatch \
+  --model "$MODEL" --name "$NAME" --output-dir "$work/dev_eval" \
+  --afdb "$work/data/dev/pairs-dev.parquet"
+```
+
+Use the pinned vanilla checkpoint `biohub/ESMC-300M@9f21f03f410cff40d1e189d622364f1c2df59eef`. For the archived model, pass `--legacy-protsent` with the local `protsent_esmc_300m_v2/final` directory. Each evaluation saves the model and input digests, scores, and validation predictions under `dev_eval/$NAME`. New checkpoints with a search projection report both pooled readouts.
+
+On another machine, install the pinned environment, set `HF_HOME` to its shared Hugging Face cache, and set `PROTBENCH_DIR` to the ProtBench checkout with its prepared DisProt data. Download `proteinea/solubility` at revision `f5d61354d710c003848c74434f604ebf57f7208e` into that cache. Run `campaign/foundation_dev.py` with the same three inputs and an output directory. [Environment](../../../campaign/foundation_b300_requirements.txt) · [Development evaluator](../../../campaign/foundation_dev.py) · [Data preparation](../../../campaign/prepare_foundation_data.py) · [Pilot comparison](../../../campaign/foundation_compare.py)
