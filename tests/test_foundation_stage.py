@@ -79,3 +79,49 @@ def test_bulk_resumes_committed_bridge_and_skips_a_completed_target(
     assert invoke(monkeypatch, tmp_path, "bulk", 7) == []
     assert stage.read(tmp_path / "bulk/status.json")["checkpoint"] == str(done)
     assert invoke(monkeypatch, tmp_path, "bulk-bridge", 2) == []
+
+
+def test_anneal_resumes_with_the_original_schedule_and_reuses_completed_target(
+    tmp_path, monkeypatch
+):
+    stage.write_json(tmp_path / "decision.json", {"winner": "projected"})
+    bulk = checkpoint(tmp_path, "bulk", 2500)
+    stage.write_json(
+        tmp_path / "bulk/status.json",
+        {**stage.read(bulk / "readouts.json"), "checkpoint": str(bulk)},
+    )
+    stage.write_json(
+        tmp_path / "exposure_budget.json",
+        {
+            "bulk_end": 2500,
+            "anneal_end": 3000,
+            "pair_rows": 3000,
+            "long_pair_residues": 1_000_000,
+        },
+    )
+    [first] = invoke(monkeypatch, tmp_path, "annealed", 7)
+    resume_index = first.index("--resume") + 1
+    assert first[resume_index] == str(bulk)
+    assert first[first.index("--steps") + 1] == 3000
+    assert first[first.index("--decay-tokens") + 1] == 112_000_000
+    assert first[first.index("--schedule-tokens") + 1] == 112_500_000
+
+    partial = checkpoint(tmp_path, "annealed", 2700)
+    checkpoint(tmp_path, "annealed", 2900, complete=False)
+    [resumed] = invoke(monkeypatch, tmp_path, "annealed", 7)
+    first[resume_index] = partial
+    assert resumed == first
+
+    finished = checkpoint(tmp_path, "annealed", 3000)
+    status_path = tmp_path / "annealed/status.json"
+    stage.write_json(status_path, {"reason": "running", "step": 2700})
+    assert invoke(monkeypatch, tmp_path, "annealed", 7) == []
+    status = stage.read(status_path)
+    assert status == {
+        **stage.read(finished / "readouts.json"),
+        "reason": "step_limit",
+        "advanced_steps": 0,
+        "checkpoint": str(finished),
+    }
+    assert invoke(monkeypatch, tmp_path, "annealed", 7) == []
+    assert stage.read(status_path) == status

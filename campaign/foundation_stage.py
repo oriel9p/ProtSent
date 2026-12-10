@@ -97,6 +97,29 @@ def latest_checkpoint(*directories):
     return max(ready, default=None)
 
 
+def finish_if_complete(directory, checkpoint, step, target, *, publish_status=True):
+    if step < target:
+        return False
+    print(
+        f"{directory.name} has no additional work at cycle {step} (target {target}).",
+        flush=True,
+    )
+    if publish_status:
+        readouts = read(Path(checkpoint) / "readouts.json")
+        status = {
+            "reason": "step_limit",
+            "step": step,
+            "pair_tokens": readouts["pair_tokens"],
+            "mlm_tokens": readouts["mlm_tokens"],
+            "checkpoint": str(checkpoint),
+        }
+        path = directory / "status.json"
+        previous = read(path) if path.is_file() else {}
+        if any(previous.get(key) != value for key, value in status.items()):
+            write_json(path, {**status, "advanced_steps": 0})
+    return True
+
+
 def launch(command):
     command = list(map(str, command))
     print("Starting", command, flush=True)
@@ -213,32 +236,22 @@ def main():
             raise FileNotFoundError("No committed first-draw checkpoint")
         step, resume = previous
         end = (ready_exposure(root) if bridge else budget(root))["bulk_end"]
-        if end <= step:
-            print(
-                f"{action} has no additional work at cycle {step} (target {end}).",
-                flush=True,
-            )
-            if not bridge:
-                readouts = read(resume / "readouts.json")
-                write_json(
-                    root / action / "status.json",
-                    {
-                        "reason": "step_limit",
-                        "step": step,
-                        "advanced_steps": 0,
-                        "pair_tokens": readouts["pair_tokens"],
-                        "mlm_tokens": readouts["mlm_tokens"],
-                        "checkpoint": str(resume),
-                    },
-                )
+        if finish_if_complete(
+            root / action, resume, step, end, publish_status=not bridge
+        ):
             return
         pair_glob = train / "pairs-*.parquet"
     else:
         plan = budget(root)
         previous = read(root / "bulk/status.json")
-        resume = previous["checkpoint"]
-        pair_glob = train / "pairs-*.parquet"
         end = plan["anneal_end"]
+        step, resume = latest_checkpoint(root / action) or (
+            previous["step"],
+            previous["checkpoint"],
+        )
+        if finish_if_complete(root / action, resume, step, end):
+            return
+        pair_glob = train / "pairs-*.parquet"
         duration = round(
             (end - previous["step"])
             * GLOBAL_PAIRS
