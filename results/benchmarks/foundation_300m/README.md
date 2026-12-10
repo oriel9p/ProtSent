@@ -36,6 +36,16 @@ The selected encoder had seen 1,075,200 AFDB pairs and 1,888,047 UniRef50 sequen
 
 The final SCOPe evaluation also tests the learned search projection as a shortlist generator. For each shortlist, the raw and whitened MaxSim readouts rerank the same 30 candidates. The report compares the projected and residue-mean shortlists on the same queries. Encoders without a projection use their residue mean. This secondary comparison enters the report after checkpoint selection. [Final evaluator](../../../campaign/foundation_final.py)
 
+### Whitening before and after training
+
+Whitening the frozen ESM-C protein vector raised AFDB development MAP from 0.560 to 0.819. Centering alone scored 0.560. For the cycle-1,600 checkpoint, whitening the learned search vector reduced MAP from 0.940 to 0.929. Each fit used 4,096 solubility training proteins without their labels. All checkpoints ranked the same 2,108 proteins from 512 held-out structural groups. These are pooled readouts of existing checkpoints. Training a search head from a whitened initialization is a separate experiment. [Paired results](whitening_dev.json) · [Reproduction script](whitening_dev.py)
+
+For frozen vanilla ESM-C, the linear solubility probe scored 0.706 AUC on the raw protein mean and 0.702 on its whitened vector. Each probe trained on the same proteins. The exported Sentence Transformers `Dense` layer takes the original protein mean as `sentence_embedding` and adds `search_embedding`. It can serve search immediately or initialize a trainable head. Load it from the shared experiment with `Dense.load("/storage/users/ddofer/protsent_foundation/whitening/vanilla-search-head")`. To regenerate the layer from the development caches, pass `--export-vanilla DIRECTORY` to the reproduction script.
+
+### Additional cross-cluster pairs
+
+In the first 16 of 32 AFDB buckets, 24,122 of 394,162 represented Foldseek groups supplied the maximum 32 pairs. Those groups supplied 46% of the pairs that crossed AFDB50 clusters. The additional draw uses fresh members and adds up to 32 cross-cluster pairs per group, favoring new combinations of sequence clusters. Job 62771 prepares the draw. The audit records the actual number of additional pairs and distinct new cluster combinations under `afdb.cross_extension`. [Data preparation](../../../campaign/prepare_foundation_data.py)
+
 | Stage | Slurm job | Saved result under `/storage/users/ddofer/protsent_foundation` |
 |---|---|---|
 | Direct and projected training, 144 cycles | 62656 and 62672 direct, 62673 projected | `direct/`, `projected/` |
@@ -47,11 +57,11 @@ The final SCOPe evaluation also tests the learned search projection as a shortli
 
 Each stage saves the native ESM-C masked model, tokenizer, pooling configuration and training cursor. An optional `projection.safetensors` supplies the search readout. Copy the checkpoint directory to use it on another machine with this repository and the pinned runtime. Training resume also needs the immutable Parquet shards at their recorded paths. Weights and source corpora live on shared storage. Git holds the training and evaluation code, reference scores and run index.
 
-The continuation uses two available B300s. Job 62759 resumed the cycle-1,600 checkpoint at both context lengths to test this layout. PyTorch dispatched fused cuDNN attention at 512 and 1,024 tokens. Both stages use the same 672-pair contrastive objective as the seven-GPU run. [Continuation settings](../../../campaign/FOUNDATION_RUN_PLAN.md#training-and-checkpoint-selection)
+The continuation resumed on two available B300s. Job 62759 tested both context lengths on this layout. PyTorch dispatched fused cuDNN attention at 512 and 1,024 tokens. Job 62784 adjusts pending stages to use up to seven B300s as capacity returns. Every layout uses 672 pairs per contrastive update. [Continuation settings](../../../campaign/FOUNDATION_RUN_PLAN.md#training-and-checkpoint-selection)
 
 For the complete comparison from another machine, copy `decision.json`, `selected.json` and both `final_eval/` and `transfer_eval/` from the shared run after the corresponding jobs finish. The training and evaluation paths use ProtBench revision `ea5d21ddbca972cf4d0a185be523c9f708a9b84f`. [ProtBench revision](https://github.com/ddofer/ProtBench/tree/ea5d21ddbca972cf4d0a185be523c9f708a9b84f)
 
-To rebuild the two training streams, use `campaign/prepare_foundation_data.py` in the pinned environment. Run `partition`, `panels` and `dev`, then run `pairs` and `expand` for each AFDB bucket 0–31 in that order. Run `mlm` for UniRef buckets 0–31 and `mlm-smoke` for the additional disjoint shard. Each command accepts `--run` and `--threads`. The final `audit` command verifies overlap, group membership, measured exposure and shard hashes. On the cluster it runs as job 62683. Set `HF_HOME` to a cache containing the pinned snapshots, `PROTSENT_DATA_DIR` to the raw AFDB and Pfam directory, and `PROTBENCH_DIR` to the prepared ProtBench checkout. Set `PROTSENT_ARCHIVED_300M` to the previous checkpoint when reproducing the final comparison on a different machine.
+To rebuild the two training streams, use `campaign/prepare_foundation_data.py` in the pinned environment. Run `partition`, `panels` and `dev`, then run `pairs`, `expand` and `extend` for each AFDB bucket 0–31 in that order. Run `mlm` for UniRef buckets 0–31 and `mlm-smoke` for the additional disjoint shard. Each command accepts `--run` and `--threads`. The final `audit` command verifies overlap, group membership, measured exposure and shard hashes. On the cluster it runs as job 62683. Set `HF_HOME` to a cache containing the pinned snapshots, `PROTSENT_DATA_DIR` to the raw AFDB and Pfam directory, and `PROTBENCH_DIR` to the prepared ProtBench checkout. Set `PROTSENT_ARCHIVED_300M` to the previous checkpoint when reproducing the final comparison on a different machine.
 
 ## Reproduce a checkpoint evaluation
 

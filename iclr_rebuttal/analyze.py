@@ -42,16 +42,21 @@ GATE_ARI = {"esm2_35m": 0.054, "protsent_35m": 0.507}
 TOPK = 128
 
 
+def whitening_matrix(centered: np.ndarray, eps: float = 1e-5, top_k: int | None = None):
+    """PCA whitening matrix for row vectors with their training mean subtracted."""
+    w, v = np.linalg.eigh(np.cov(centered, rowvar=False))
+    w = np.maximum(w, eps)
+    if top_k is not None:
+        order = np.argsort(w)[::-1][:top_k]
+        w, v = w[order], v[:, order]
+    return v @ np.diag(1.0 / np.sqrt(w))
+
+
 def fit_transform(fit: np.ndarray, kind: str, eps: float = 1e-5):
     mu = fit.mean(0, keepdims=True)
     if kind == "centered":
         return lambda x: x - mu
-    w, v = np.linalg.eigh(np.cov(fit - mu, rowvar=False))
-    w = np.maximum(w, eps)
-    if kind == "top128":
-        order = np.argsort(w)[::-1][:TOPK]
-        w, v = w[order], v[:, order]
-    W = v @ np.diag(1.0 / np.sqrt(w))
+    W = whitening_matrix(fit - mu, eps, TOPK if kind == "top128" else None)
     return lambda x: (x - mu) @ W
 
 
