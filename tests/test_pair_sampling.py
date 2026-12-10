@@ -100,3 +100,38 @@ def test_small_clusters_are_exhaustive_either_way(tmp_path: Path) -> None:
     assert norm(a) == norm(b) == {frozenset({"SEQ0_0", "SEQ0_1"}),
                                  frozenset({"SEQ0_0", "SEQ0_2"}),
                                  frozenset({"SEQ0_1", "SEQ0_2"})}
+
+
+def test_reopened_group_fails_instead_of_silently_losing_pairs(tmp_path):
+    from datasets.exceptions import DatasetGenerationError
+
+    path = tmp_path / "fragmented.parquet"
+    pq.write_table(pa.table({"sequence": ["AA", "KK", "GG", "CC"],
+                             "group_id": ["a", "b", "b", "a"]}), path, row_group_size=2)
+    with pytest.raises(DatasetGenerationError) as exc:
+        _build(str(path), 4, "disjoint")
+    assert "not contiguous" in str(exc.value.__cause__)
+
+
+def test_pair_cache_tracks_parquet_replacement(tmp_path):
+    path = tmp_path / "replace.parquet"
+    for sequences in (["AA", "CC"], ["GG", "KK"]):
+        pq.write_table(pa.table({"sequence": sequences, "group_id": ["a", "a"]}), path)
+        rows = _build(str(path), 2, "disjoint")
+        assert [rows[0]["sentence_0"], rows[0]["sentence_1"]] == sequences
+
+
+def test_regroup_afdb_restores_structural_pairs(tmp_path):
+    from data_prep import DataPrep
+
+    source = tmp_path / "afdb_sorted.parquet"
+    sequences = ["AA", "KK", "GG", "CC"]
+    pq.write_table(pa.table({"sequence": sequences, "group_id": ["a", "b", "b", "a"],
+                             "afdb50_cluster_id": ["a1", "b1", "b1", "a2"]}), source)
+    dp = DataPrep(data_dir=str(tmp_path / "regrouped"))
+    output = dp.regroup_afdb(str(source))
+    dataset = _build(str(output), 4, "disjoint")
+    assert set(zip(dataset["sentence_0"], dataset["sentence_1"])) == {("AA", "CC"), ("KK", "GG")}
+    assert pq.read_table(source)["sequence"].to_pylist() == sequences
+    with pytest.raises(FileExistsError):
+        dp.regroup_afdb(str(source))

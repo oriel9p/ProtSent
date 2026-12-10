@@ -13,6 +13,7 @@ import logging
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Iterable, Optional, cast
@@ -726,7 +727,6 @@ class DataPrep:
         output_name: str,
         hierarchical: bool,
         sort_cols: Optional[str | list[str]] = None,
-        shuffle_before_sort: bool = False,
         drop_redundant_cluster_id: bool = False,
     ):
         path = os.path.join(self.data_dir, output_name)
@@ -800,15 +800,7 @@ class DataPrep:
         else:
             logger.info("Flat sort: %s", " -> ".join(resolved_sort_cols))
 
-        if shuffle_before_sort:
-            df = (
-                df.with_row_index("__shuffle_idx")
-                .sample(fraction=1.0, shuffle=True, seed=42)
-                .sort([*resolved_sort_cols, "__shuffle_idx"])
-                .drop("__shuffle_idx")
-            )
-        else:
-            df = df.sort(resolved_sort_cols)
+        df = df.sort(resolved_sort_cols)
 
         df = df.rechunk()
         df.write_parquet(path)
@@ -1033,10 +1025,24 @@ class DataPrep:
             df_result,
             "afdb_sorted.parquet",
             hierarchical=False,
-            sort_cols="afdb50_cluster_id",
-            shuffle_before_sort=True,
+            sort_cols="group_id",
             drop_redundant_cluster_id=True,
         )
+
+    def regroup_afdb(self, source: str) -> Path:
+        """Sort an existing AFDB export without re-downloading or filtering its rows."""
+        target = Path(self.data_dir) / "afdb_sorted.parquet"
+        if target.exists():
+            raise FileExistsError(f"{target} already exists. Choose a new --data_dir.")
+        scan = pl.scan_parquet(source)
+        if {"sequence", "group_id", "afdb50_cluster_id"} - set(scan.collect_schema().names()):
+            raise ValueError("Expected an AFDB parquet with sequence, group_id and afdb50_cluster_id")
+        with tempfile.TemporaryDirectory(dir=target.parent) as work:
+            staging = Path(work) / target.name
+            scan.sort("group_id", maintain_order=True).sink_parquet(staging, engine="streaming")
+            os.link(staging, target)
+        logger.info("Saved %s in Foldseek group order", target)
+        return target
 
     def prep_pfam_full(
         self,
@@ -2844,7 +2850,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare protein datasets")
     parser.add_argument(
         "--dataset",
-        choices=["pfam", "nvidia", "afdb", "stringdb", "dms", "pfam_hard_negatives"],
+        choices=["pfam", "nvidia", "afdb", "regroup_afdb", "stringdb", "dms", "pfam_hard_negatives"],
         required=True,
     )
     parser.add_argument(
@@ -2858,6 +2864,7 @@ def main() -> None:
     )
     parser.add_argument("--fast", action="store_true")
     parser.add_argument("--data_dir", type=str, default="data")
+    parser.add_argument("--afdb_source", help="Existing AFDB parquet for --dataset regroup_afdb")
     parser.add_argument(
         "--min_combined_score",
         type=int,
@@ -3025,10 +3032,14 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+    if args.dataset == "regroup_afdb" and not args.afdb_source:
+        parser.error("--dataset regroup_afdb requires --afdb_source")
     dp = DataPrep(data_dir=args.data_dir)
 
     if args.dataset == "nvidia":
         dp.prep_nvidia(args.limit_gb)
+    elif args.dataset == "regroup_afdb":
+        dp.regroup_afdb(args.afdb_source)
     elif args.dataset == "pfam":
         dp.prep_pfam_full(
             fast=args.fast,

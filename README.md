@@ -82,23 +82,35 @@ CUDA_VISIBLE_DEVICES=0 python protein_pipeline.py train \
   --files data/pfam_sorted.parquet \
   --model facebook/esm2_t12_35M_UR50D \
   --loss_mode cached_mnrl \
+  --batch_size 8 --max_map_rows 256 --dataloader_num_workers 0 \
   --fast --no_resume --run_name smoke_test
 ```
 
-Original multi-dataset training example (V1):
+Multi-dataset contrastive training:
 
 ```bash
 python protein_pipeline.py train \
   --files data/pfam_sorted.parquet data/afdb_sorted.parquet \
-         data/stringdb/stringdb_train.parquet data/dms_cosent.parquet \
-  --hard_negatives data/pfam_hard_negatives.parquet \
+         data/stringdb/stringdb_train.parquet \
   --model facebook/esm2_t12_35M_UR50D \
   --loss_mode cached_mnrl \
+  --multi_dataset_sampler proportional --max_map_rows 0 \
   --batch_size 1024 \
   --run_name protsent_35m
 ```
 
 For ESM-2 150M, replace the model name with `facebook/esm2_t30_150M_UR50D`.
+
+Training expects every Foldseek group in one consecutive run. If an older AFDB parquet is sorted by AFDB50 sequence cluster, regroup it into a new directory before passing it to the loader. This preserves its rows and whatever benchmark filtering the input already had.
+
+```bash
+python data_prep.py --dataset regroup_afdb \
+  --afdb_source data/afdb_sorted.parquet --data_dir data/regrouped
+```
+
+Pass `data/regrouped/afdb_sorted.parquet` to training. The 300M launcher accepts its path as `AFDB_FILE`. Set `DMS_FILE=""` in that launcher to run contrastive training only. For published runs and their historical data recipes, use [RUNS.md](RUNS.md).
+
+Start a fresh run when changing inputs, sampling, or world size. Resume with the same configuration and inputs to keep the saved data position.
 
 Checkpoints are saved to `models/<run_name>/checkpoint-*/` with the final export at `models/<run_name>/final`.
 

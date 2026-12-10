@@ -174,7 +174,7 @@ import sys
 import time
 from collections import Counter
 from glob import glob
-from itertools import combinations
+from itertools import accumulate, combinations, islice
 from typing import Any, Iterable, List, Optional, Tuple, cast
 
 # Python 3.14 changed the default multiprocessing start method from 'fork' to
@@ -188,6 +188,7 @@ if sys.version_info >= (3, 14):
         pass  # already set
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import torch
 import torch.nn as nn
@@ -197,6 +198,7 @@ from sentence_transformers import (
     SentenceTransformerTrainer,
     SentenceTransformerTrainingArguments,
 )
+from sentence_transformers.base.sampler import MultiDatasetDefaultBatchSampler
 from sentence_transformers.sentence_transformer import losses
 from sentence_transformers.sentence_transformer import modules as models
 from sentence_transformers.sentence_transformer.data_collator import (
@@ -215,12 +217,13 @@ from transformers import (
     AutoTokenizer,
     PreTrainedTokenizerFast,
     TrainerCallback,
+    set_seed,
 )
 
 # tempfile used only for ESMplusplus tokenizer conversion
 import tempfile
 from functools import partial
-from torch.utils.data import BatchSampler
+from torch.utils.data import BatchSampler, SubsetRandomSampler
 
 from model_utils import (
     AMPLIFYWrapper,
@@ -1324,121 +1327,48 @@ class NoisySimCSECollator(SentenceTransformerDataCollator):
         return batch
 
 
-def _align_proportional_sampler_to_world_size(world_size: int) -> bool:
-    """Make every DDP rank draw the same dataset on the same step.
+def _rank_aligned_block_counts(batch_counts, world_size, sampler_mode):
+    counts = [count // world_size for count in batch_counts]
+    return [min(counts)] * len(counts) if sampler_mode == "round_robin" else counts
 
-    accelerate shards a batch sampler by handing rank i batches i, i+N, i+2N...
-    (``BatchSamplerShard._iter_with_no_split``). With a multi-dataset sampler
-    that means ranks routinely run *different* datasets on one step. That is
-    fine while every dataset shares a loss, and fatal the moment one does not:
-    CachedMNRL calls .backward() inside its own forward and CoSENT does not, so
-    the ranks emit different numbers of DDP gradient allreduces, their collective
-    streams drift apart, and NCCL's watchdog eventually aborts the job on a
-    type mismatch at the same sequence number:
 
-        Rank 0: SeqNum=14603, ALLREDUCE, NumelIn=9285184
-        Rank 1: SeqNum=14603, ALLGATHER, NumelIn=1, NumelOut=3
+class RankAlignedBatchSampler(MultiDatasetDefaultBatchSampler):
+    """Give all ranks one complete block from a single dataset per step."""
 
-    Reproduced five times on ESM-C 300M at 2 and 3 ranks, gather on and off,
-    machine load 107 to 722 -- always at step 11-20, which is what the ~5-7%
-    per-step chance of a mixed step predicts and what load does not.
+    def __init__(self, dataset, batch_samplers, generator=None, seed=0, *,
+                 world_size, sampler_mode):
+        super().__init__(dataset, batch_samplers, generator=generator, seed=seed)
+        self.world_size = world_size
+        self.sampler_mode = sampler_mode
 
-    Fix: emit batches in blocks of ``world_size`` from one dataset, so a rank's
-    slice of every block is that same dataset. Whole blocks only, so a dataset's
-    last (world_size - 1) batches at most are dropped -- single digits out of
-    ~21.6k. Returns False when there is nothing to patch.
-    """
-    if world_size <= 1:
-        return False
-    try:
-        from sentence_transformers.base.sampler import ProportionalBatchSampler
-        from torch.utils.data import SubsetRandomSampler
-    except ImportError:
-        logger.warning("Cannot align proportional sampler; leaving it unpatched.")
-        return False
+    def _block_counts(self):
+        return _rank_aligned_block_counts(
+            [len(sampler) for sampler in self.batch_samplers],
+            self.world_size,
+            self.sampler_mode,
+        )
+
+    def __len__(self):
+        return self.world_size * sum(self._block_counts())
 
     def __iter__(self):
-        if self.generator and self.seed is not None:
+        if self.generator is not None and self.seed is not None:
             self.generator.manual_seed(self.seed + self.epoch)
-
-        sample_offsets = [0]
-        for dataset in self.dataset.datasets:
-            sample_offsets.append(sample_offsets[-1] + len(dataset))
-
-        # One entry per whole block of world_size batches, shuffled as blocks and
-        # then expanded, so each run of world_size batches is one dataset.
-        blocks = [
-            idx
-            for idx, sampler in enumerate(self.batch_samplers)
-            for _ in range(len(sampler) // world_size)
-        ]
-        block_sampler = SubsetRandomSampler(blocks, generator=self.generator)
-
-        batch_samplers = [iter(sampler) for sampler in self.batch_samplers]
-        for dataset_idx in block_sampler:
-            sample_offset = sample_offsets[dataset_idx]
-            for _ in range(world_size):
-                try:
-                    yield [idx + sample_offset for idx in next(batch_samplers[dataset_idx])]
-                except StopIteration:
-                    break
-
-    ProportionalBatchSampler.__iter__ = __iter__
-    logger.info(
-        "🔒 Proportional sampler aligned to world_size=%d "
-        "(all ranks share a dataset per step; required when CoSENT and "
-        "CachedMNRL are interleaved under DDP)",
-        world_size,
-    )
-    return True
-
-
-def _resolve_dms_train_batch_size(
-    base_batch_size: int,
-    dms_batch_size: int,
-    mnrl_mini_batch_size: int,
-    train_dataset: dict[str, Dataset],
-    world_size: int,
-    sampler_mode: str,
-    drop_last: bool,
-) -> int:
-    """Resolve per-device training batch size when DMS CoSENT is enabled.
-
-    Uses ``dms_batch_size`` as the primary target. The training CLI resolves
-    ``--dms_batch_size 0`` to ``--batch_size`` before calling this helper so
-    non-cached contrastive and CoSENT datasets share the intended large batch.
-    Direct helper calls retain the historical ``mnrl_mini_batch_size // 2``
-    fallback when ``dms_batch_size <= 0``.
-
-    For DDP + round-robin sampling, pick the smallest batch size >= target that
-    yields a global round-robin batch count divisible by ``world_size``.
-    """
-    if base_batch_size <= 0:
-        raise ValueError("base_batch_size must be > 0")
-
-    fallback_target = max(1, mnrl_mini_batch_size // 2)
-    requested_batch_size = dms_batch_size if dms_batch_size > 0 else fallback_target
-    candidate_batch_size = min(base_batch_size, max(1, requested_batch_size))
-
-    resolved_sampler = (sampler_mode or "round_robin").lower()
-    if resolved_sampler == "auto":
-        resolved_sampler = "round_robin"
-
-    if world_size <= 1 or resolved_sampler != "round_robin":
-        return candidate_batch_size
-
-    for batch_size in range(candidate_batch_size, base_batch_size + 1):
-        _, global_batches, _ = _estimate_multidataset_steps_per_epoch(
-            train_dataset=train_dataset,
-            per_device_batch_size=batch_size,
-            world_size=world_size,
-            sampler_mode=resolved_sampler,
-            drop_last=drop_last,
-        )
-        if global_batches % world_size == 0:
-            return batch_size
-
-    return base_batch_size
+        offsets = [0, *accumulate(len(dataset) for dataset in self.dataset.datasets)]
+        samplers = [iter(sampler) for sampler in self.batch_samplers]
+        counts = self._block_counts()
+        if self.sampler_mode == "round_robin":
+            blocks = list(range(len(counts))) * counts[0]
+        else:
+            indices = [index for index, count in enumerate(counts) for _ in range(count)]
+            blocks = SubsetRandomSampler(indices, generator=self.generator)
+        for dataset_index in blocks:
+            batches = list(islice(samplers[dataset_index], self.world_size))
+            if len(batches) == self.world_size:
+                for batch in batches:
+                    yield [index + offsets[dataset_index] for index in batch]
+            elif self.sampler_mode == "round_robin":
+                return
 
 
 # =============================================================================
@@ -1457,9 +1387,9 @@ def _build_simcse_dataset(
     """
     _BATCH = 200_000
 
-    def _gen():
+    def _gen(sources):
         total = 0
-        for f in file_paths:
+        for f, *_ in sources:
             pf = pq.ParquetFile(f)
             for batch in pf.iter_batches(batch_size=_BATCH, columns=[seq_col]):
                 for seq in batch.column(seq_col).to_pylist():
@@ -1477,6 +1407,7 @@ def _build_simcse_dataset(
                 "is_simcse": Value("bool"),
             }
         ),
+        gen_kwargs={"sources": _parquet_sources(file_paths)},
     )
     logger.info("🔬 SimCSE self-pair dataset: %d sequences", len(ds))
     return ds
@@ -1494,9 +1425,9 @@ def _load_dms_dataset(file_path: str, max_rows: int = 0) -> Dataset:
     if max_rows > 0:
         batch_size = min(50_000, max_rows)
 
-        def _gen():
+        def _gen(sources):
             total = 0
-            batch_reader = pq.ParquetFile(file_path)
+            batch_reader = pq.ParquetFile(sources[0][0])
             for batch in batch_reader.iter_batches(
                 batch_size=batch_size,
                 columns=["sentence_0", "sentence_1", "score"],
@@ -1525,6 +1456,7 @@ def _load_dms_dataset(file_path: str, max_rows: int = 0) -> Dataset:
                     "score": Value("float64"),
                 }
             ),
+            gen_kwargs={"sources": _parquet_sources([file_path])},
         )
     else:
         ds = Dataset.from_parquet(file_path)
@@ -1810,6 +1742,7 @@ def _estimate_multidataset_steps_per_epoch(
     world_size: int,
     sampler_mode: str,
     drop_last: bool,
+    align_ranks: bool = False,
 ) -> tuple[int, int, list[tuple[str, int, int]]]:
     """Estimate per-rank steps/epoch for multi-dataset samplers.
 
@@ -1835,6 +1768,17 @@ def _estimate_multidataset_steps_per_epoch(
             batches = (rows + per_device_batch_size - 1) // per_device_batch_size
         dataset_stats.append((name, rows, batches))
 
+    if align_ranks:
+        blocks = sum(_rank_aligned_block_counts(
+            [batches for _, _, batches in dataset_stats], world_size, resolved_sampler,
+        ))
+        if blocks == 0:
+            raise ValueError(
+                "No complete multi-dataset training step. Reduce the per-device "
+                "batch size or world size."
+            )
+        return blocks, blocks * world_size, dataset_stats
+
     if resolved_sampler == "round_robin":
         global_batches = min(batches for _, _, batches in dataset_stats) * len(
             dataset_stats
@@ -1856,6 +1800,16 @@ def _estimate_multidataset_steps_per_epoch(
 #   training-time generation entirely (hundreds of GB disk trade-off).
 # - Filter sequences > max_seq_length in generators to skip tokens that the
 #   tokenizer will truncate anyway, reducing Arrow cache size.
+def _parquet_sources(file_paths):
+    """Bind generated Arrow caches to the identity of each input file."""
+    sources = []
+    for file_path in file_paths:
+        path = os.path.realpath(file_path)
+        stat = os.stat(path)
+        sources.append((path, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+    return sources
+
+
 def _is_ppi_parquet(file_path: str) -> bool:
     """Detect if a parquet file is a PPI (pre-built pair) dataset."""
     try:
@@ -1876,7 +1830,7 @@ def _load_ppi_pair_dataset(
 
     Fast path (no cap or cap >= total rows): uses Dataset.from_parquet()
     directly — no Python generator overhead, no row-by-row iteration.
-    Only seq1/seq2 columns are written to the Arrow cache via features=.
+    Only seq1/seq2 columns are read and written to the Arrow cache.
 
     Slow path (max_pairs cap < total rows): samples shuffled parquet row groups
     to avoid training on a deterministic prefix when the source parquet is
@@ -1887,12 +1841,7 @@ def _load_ppi_pair_dataset(
     use_fast_path = max_pairs <= 0 or max_pairs >= total_rows
 
     if use_fast_path:
-        # Load directly from parquet into Arrow cache — no Python generator.
-        # Drop any extra columns the parquet may contain before renaming.
-        ds = Dataset.from_parquet(cast(Any, file_paths))
-        extra = [c for c in ds.column_names if c not in ("seq1", "seq2")]
-        if extra:
-            ds = ds.remove_columns(extra)
+        ds = Dataset.from_parquet(cast(Any, file_paths), columns=["seq1", "seq2"])
         ds = ds.rename_columns({"seq1": "sentence_0", "seq2": "sentence_1"})
         if length_labels:
             ds = ds.map(
@@ -1913,22 +1862,16 @@ def _load_ppi_pair_dataset(
 
     # Generator path: max_pairs cap requires a randomized sample rather than
     # a deterministic prefix, which can badly bias ordered PPI parquets.
-    row_groups: list[tuple[str, int, int]] = []
-    for file_path in file_paths:
-        parquet_file = pq.ParquetFile(file_path)
-        for row_group_index in range(parquet_file.num_row_groups):
-            row_groups.append(
-                (
-                    file_path,
-                    row_group_index,
-                    parquet_file.metadata.row_group(row_group_index).num_rows,
-                )
+    def _gen(sources):
+        row_groups = []
+        for file_path, *_ in sources:
+            pq_file = pq.ParquetFile(file_path)
+            row_groups.extend(
+                (file_path, index, pq_file.metadata.row_group(index).num_rows)
+                for index in range(pq_file.num_row_groups)
             )
-
-    rng = random.Random(sample_seed)
-    rng.shuffle(row_groups)
-
-    def _gen():
+        rng = random.Random(sample_seed)
+        rng.shuffle(row_groups)
         total = 0
         current_file_path: str | None = None
         current_parquet: pq.ParquetFile | None = None
@@ -1969,6 +1912,7 @@ def _load_ppi_pair_dataset(
     ds = Dataset.from_generator(
         _gen,
         features=Features(feat_dict),
+        gen_kwargs={"sources": _parquet_sources(file_paths)},
     )
     logger.info(
         "🔗  Loaded %d PPI pairs from %d file(s) (row-group sample, cap=%d, seed=%d)",
@@ -1990,6 +1934,7 @@ def _build_pair_dataset(
     length_labels: bool = False,
     max_seq_length: int = 512,
     pair_sampling: str = "disjoint",
+    seed: int = 41,
 ) -> Dataset:
     """Build a pair Dataset using a generator over group-sorted data.
 
@@ -2005,7 +1950,7 @@ def _build_pair_dataset(
     hard negatives automatically.
 
     Args:
-        file_paths: Parquet file paths (must be pre-sorted by group_col).
+        file_paths: Parquet files with every group in one consecutive run.
         seq_col: Column name for sequences.
         group_col: Column name for group/family labels.
         max_pairs_per_cluster: Per-group budget, as the k in C(min(n, k), 2).
@@ -2052,10 +1997,11 @@ def _build_pair_dataset(
 
     skipped_null_neg = 0
 
-    def _pair_gen():
+    def _pair_gen(sources):
         """Yield pairs from consecutive same-group rows."""
         nonlocal skipped_null_neg
         _comb = combinations
+        rng = random.Random(seed)
         total_pairs = 0
         buf_seqs: List[str] = []
         buf_hard_neg: List[Optional[str]] = []
@@ -2064,6 +2010,28 @@ def _build_pair_dataset(
         columns = [seq_col, group_col]
         if has_neg:
             columns.append("hard_negative")
+
+        # Validate against the entire group column before a cap can stop the
+        # reader early. Run-end encoding avoids materializing one label per row.
+        seen = set()
+        previous = None
+        for path, *_ in sources:
+            for batch in pq.ParquetFile(path).iter_batches(batch_size=_BATCH, columns=[group_col]):
+                for group in pc.run_end_encode(batch.column(0)).values.to_pylist():
+                    if group is None or group == "":
+                        raise ValueError(f"Missing {group_col} in {path}")
+                    if group == previous:
+                        continue
+                    if group in seen:
+                        raise ValueError(
+                            f"{group_col} is not contiguous in {path}. "
+                            "Sort by the training group before building pairs. For AFDB, "
+                            "use data_prep.py --dataset regroup_afdb --afdb_source INPUT "
+                            "--data_dir NEW_DIRECTORY."
+                        )
+                    seen.add(group)
+                    previous = group
+        del seen
 
         def _group_pairs(n: int):
             """Index pairs for one group of n members, under the k budget.
@@ -2081,7 +2049,7 @@ def _build_pair_dataset(
             # emit {01, 01, 02} and miss 12 entirely.
             if n <= max_pairs_per_cluster or pair_sampling == "combinations":
                 yield from _comb(
-                    range(n) if n <= max_pairs_per_cluster else random.sample(range(n), k),
+                    range(n) if n <= max_pairs_per_cluster else rng.sample(range(n), k),
                     2,
                 )
                 return
@@ -2092,7 +2060,7 @@ def _build_pair_dataset(
             idx = list(range(n))
             emitted = 0
             while emitted < budget:
-                random.shuffle(idx)
+                rng.shuffle(idx)
                 for a_i, b_i in zip(idx[0::2], idx[1::2]):
                     yield a_i, b_i
                     emitted += 1
@@ -2129,7 +2097,7 @@ def _build_pair_dataset(
                 if max_pairs > 0 and total_pairs >= max_pairs:
                     return
 
-        for f in file_paths:
+        for f, *_ in sources:
             pf = pq.ParquetFile(f)
             for batch in pf.iter_batches(batch_size=_BATCH, columns=columns):
                 grps = batch.column(group_col).to_pylist()
@@ -2166,6 +2134,7 @@ def _build_pair_dataset(
     pair_ds = Dataset.from_generator(
         _pair_gen,
         features=Features(feat_dict),
+        gen_kwargs={"sources": _parquet_sources(file_paths)},
     )
     logger.info(
         "Built %d pairs (streaming, files: %s, hard_neg=%s)",
@@ -2247,9 +2216,9 @@ def _build_label_dataset(
     # diversity (PFAM is sorted by clan→family, so in-order capping would
     # always pick the same sequences from each family).
 
-    def _row_gen():
+    def _row_gen(sources):
         total = 0
-        for f in file_paths:
+        for f, *_ in sources:
             pf = pq.ParquetFile(f)
             for batch in pf.iter_batches(
                 batch_size=_BATCH, columns=[seq_col, family_col]
@@ -2267,6 +2236,7 @@ def _build_label_dataset(
     ds = Dataset.from_generator(
         _row_gen,
         features=Features({seq_col: Value("string"), family_col: Value("string")}),
+        gen_kwargs={"sources": _parquet_sources(file_paths)},
     )
 
     if len(ds) == 0:
@@ -2365,6 +2335,8 @@ def run_training(args):
     # mode was silently dead for multi-task runs — the batch sampler resolved to
     # None, and the cached-loss split logging plus its DDP warning never fired.
     effective_loss = _resolve_primary_loss(args) if loss_mode == "multi" else loss_mode
+    if loss_mode == "multi" and args.dms_file and not os.path.isfile(args.dms_file):
+        raise FileNotFoundError(f"DMS parquet not found: {args.dms_file}")
     mnrl_directions = _mnrl_directions(args)
 
     effective_rows = total_rows
@@ -2482,6 +2454,7 @@ def run_training(args):
     # Determine local rank early for device assignment and WandB configuration
     local_rank = int(os.environ.get("LOCAL_RANK", "0"))
     _register_signal_tracebacks(output_dir, local_rank)
+    set_seed(args.seed)
 
     # Load model
     if resume_from_checkpoint:
@@ -2596,7 +2569,7 @@ def run_training(args):
         "ddp_timeout": 1800,
         "ddp_bucket_cap_mb": 50,
         "dataloader_drop_last": True,
-        "ignore_data_skip": True,
+        "seed": args.seed,
         "dataloader_pin_memory": True,
         "dataloader_prefetch_factor": 2 if _dl_workers > 0 else None,
         "auto_find_batch_size": False,
@@ -2793,6 +2766,7 @@ def run_training(args):
                     group_col=group_col,
                     max_pairs_per_cluster=args.max_pairs_per_cluster,
                     pair_sampling=args.pair_sampling,
+                    seed=args.seed,
                     max_pairs=per_file_max,
                     hard_negatives=args.hard_negatives,
                     length_labels=args.length_bucketed_batches,
@@ -2831,6 +2805,7 @@ def run_training(args):
                     group_col=group_col,
                     max_pairs_per_cluster=args.max_pairs_per_cluster,
                     pair_sampling=args.pair_sampling,
+                    seed=args.seed,
                     max_pairs=args.max_map_rows,
                     hard_negatives=args.hard_negatives,
                     length_labels=args.length_bucketed_batches,
@@ -3158,6 +3133,7 @@ def run_training(args):
                         group_col=group_col,
                         max_pairs_per_cluster=args.max_pairs_per_cluster,
                         pair_sampling=args.pair_sampling,
+                        seed=args.seed,
                         max_pairs=_pair_cap_for_file(f),
                         hard_negatives=args.hard_negatives,
                         length_labels=args.length_bucketed_batches,
@@ -3235,8 +3211,6 @@ def run_training(args):
                     cosent_cap,
                     mnrl_scale,
                 )
-            elif args.dms_file:
-                logger.warning("⚠️ DMS file not found: %s (skipping)", args.dms_file)
 
             return local_train_ds, local_loss_dict
 
@@ -3278,15 +3252,7 @@ def run_training(args):
         )
 
         if "dms_cosent" in train_dataset:
-            resolved_multi_batch_size = _resolve_dms_train_batch_size(
-                base_batch_size=base_multi_batch_size,
-                dms_batch_size=dms_target_batch_size,
-                mnrl_mini_batch_size=args.mnrl_mini_batch_size,
-                train_dataset=train_dataset,
-                world_size=world_size,
-                sampler_mode=getattr(args, "multi_dataset_sampler", "round_robin"),
-                drop_last=training_kwargs["dataloader_drop_last"],
-            )
+            resolved_multi_batch_size = min(base_multi_batch_size, dms_target_batch_size)
             training_kwargs["per_device_train_batch_size"] = resolved_multi_batch_size
             logger.info(
                 "⚙️ DMS enabled: per_device_train_batch_size=%d (base=%d, dms_target=%d)",
@@ -3295,37 +3261,23 @@ def run_training(args):
                 dms_target_batch_size,
             )
 
-        # Multi-dataset sampler (respect CLI arg)
-        try:
-            from sentence_transformers.sentence_transformer.training_args import (
-                MultiDatasetBatchSamplers,
-            )
+        from sentence_transformers.base.sampler import MultiDatasetBatchSamplers
 
-            sampler_map = {
-                "round_robin": MultiDatasetBatchSamplers.ROUND_ROBIN,
-                "proportional": MultiDatasetBatchSamplers.PROPORTIONAL,
-                "auto": MultiDatasetBatchSamplers.ROUND_ROBIN,
-            }
-            chosen = sampler_map.get(
-                getattr(args, "multi_dataset_sampler", "round_robin"),
-                MultiDatasetBatchSamplers.ROUND_ROBIN,
-            )
-            training_kwargs["multi_dataset_batch_sampler"] = chosen
-            logger.info("🎯 Multi-dataset sampler: %s", chosen)
-            # Only PROPORTIONAL is patched, and only when a non-CachedMNRL loss
-            # shares the interleave -- that is the combination that desyncs DDP.
-            if chosen == MultiDatasetBatchSamplers.PROPORTIONAL and (
-                "dms_cosent" in train_dataset
-            ):
-                _align_proportional_sampler_to_world_size(world_size)
-        except ImportError:
-            logger.warning("MultiDatasetBatchSamplers not available; using default.")
+        multi_sampler_mode = (
+            "proportional" if args.multi_dataset_sampler == "proportional" else "round_robin"
+        )
+        align_ranks = world_size > 1 and "dms_cosent" in train_dataset and len(train_dataset) > 1
+        training_kwargs["multi_dataset_batch_sampler"] = (
+            partial(RankAlignedBatchSampler, world_size=world_size, sampler_mode=multi_sampler_mode)
+            if align_ranks else MultiDatasetBatchSamplers(multi_sampler_mode)
+        )
+        logger.info("Multi-dataset sampler=%s, ranks aligned=%s", multi_sampler_mode, align_ranks)
 
         # Recalculate max_steps from multi-dataset batch-sampler semantics.
         # For ROUND_ROBIN, epoch length is bounded by the smallest dataset's
         # batch count (not by total row count), then sharded across DDP ranks.
         if not (getattr(args, "max_steps", 0) and args.max_steps > 0) and not args.fast:
-            sampler_mode = getattr(args, "multi_dataset_sampler", "round_robin")
+            sampler_mode = multi_sampler_mode
             steps_per_epoch, global_batches, dataset_stats = (
                 _estimate_multidataset_steps_per_epoch(
                     train_dataset=train_dataset,
@@ -3335,6 +3287,7 @@ def run_training(args):
                     world_size=world_size,
                     sampler_mode=sampler_mode,
                     drop_last=training_kwargs["dataloader_drop_last"],
+                    align_ranks=align_ranks,
                 )
             )
             # steps_per_epoch is in batch-level steps; divide by grad_accum
@@ -3864,7 +3817,7 @@ if __name__ == "__main__":
         "--seed",
         type=int,
         default=41,
-        help="Global random seed for triplet dataset shuffling and per-label capping (default: 41)",
+        help="Seed for training and dataset sampling (default: 41)",
     )
     train_cmd.add_argument(
         "--resume",

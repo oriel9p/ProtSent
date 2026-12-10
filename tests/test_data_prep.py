@@ -186,7 +186,7 @@ def test_prep_dms_writes_unique_simcse_sequences(
     }
 
 
-def test_sort_and_save_supports_afdb50_ordering_and_structural_grouping(
+def test_afdb_export_sorts_by_structural_group_and_keeps_sequence_cluster(
     data_dir: Path,
 ) -> None:
     prep = DataPrep(str(data_dir))
@@ -202,8 +202,7 @@ def test_sort_and_save_supports_afdb50_ordering_and_structural_grouping(
         df,
         "afdb_sorted.parquet",
         hierarchical=False,
-        sort_cols="afdb50_cluster_id",
-        shuffle_before_sort=True,
+        sort_cols="group_id",
         drop_redundant_cluster_id=True,
     )
 
@@ -219,8 +218,10 @@ def test_sort_and_save_supports_afdb50_ordering_and_structural_grouping(
     assert cast(int, cluster_sizes["len"].min()) >= 2
     assert "singleton" not in result_df["group_id"].to_list()
 
-    afdb50_values = result_df["afdb50_cluster_id"].to_list()
-    assert afdb50_values == sorted(afdb50_values)
+    assert result_df["group_id"].to_list() == ["struct_1", "struct_1", "struct_2", "struct_2"]
+    assert result_df.group_by("group_id").agg(pl.col("afdb50_cluster_id").n_unique())[
+        "afdb50_cluster_id"
+    ].to_list() == [2, 2]
 
 
 def test_prep_dms_continuous_scores_preserve_expected_polarity(

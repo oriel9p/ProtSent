@@ -107,12 +107,6 @@ def build_datasets(args, world_size: int):
     from datasets import Dataset
 
     def _build() -> dict:
-        # _build_pair_dataset samples clusters with the global `random` module, so without
-        # this the same flags produce a different pair set on every cold cache and no run is
-        # reproducible - which also means a control and the run it controls for could differ.
-        import random as _random
-
-        _random.seed(args.seed)
         out: dict[str, Dataset] = {}
         for f in args.files:
             name = os.path.splitext(os.path.basename(f))[0]
@@ -127,6 +121,7 @@ def build_datasets(args, world_size: int):
                     max_pairs_per_cluster=args.max_pairs_per_cluster,
                     max_pairs=args.max_pairs_per_file,
                     max_seq_length=args.max_seq_length,
+                    seed=args.seed,
                 )
             out[name] = ds.shuffle(seed=args.seed)
             logger.info("dataset %s: %d pairs", name, len(ds))

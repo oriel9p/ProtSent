@@ -37,9 +37,8 @@
 #     it reached step 11-20 rather than failing at step 1, and why a short smoke
 #     test does NOT clear it: budget 30+ steps before believing a fix.
 #
-#     The fix is _align_proportional_sampler_to_world_size in protein_pipeline.py,
-#     applied automatically when the sampler is PROPORTIONAL and dms_cosent is
-#     present. It emits batches in blocks of world_size from one dataset so every
+#     RankAlignedBatchSampler in protein_pipeline.py now covers both sampler modes
+#     when dms_cosent is mixed with other losses. It emits batches in blocks of world_size so every
 #     rank's slice of a block is that same dataset. Verified by
 #     tests/test_sampler_alignment.py: 0 mixed steps at 2, 3 and 4 ranks.
 #
@@ -81,7 +80,7 @@
 # DISK: both the datasets cache and the checkpoints go to /storage. The root
 #   filesystem was at 100% (497 MB free) when this run was set up.
 set -euo pipefail
-cd ~/ProtSent
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 DATA="${DATA:-/storage/users/ddofer/data/protsent-data-dc40}"
 MODEL="${MODEL:-Synthyra/ESMplusplus_small}"
@@ -90,7 +89,7 @@ RUN_NAME="${RUN_NAME:-protsent_esmc_300m_v2}"
 # NOT decontaminated -- predates protsent-data-dc40. Four suite tasks are
 # DMS-derived, so treat this model's Fluorescence / Stability / beta-lactamase /
 # Variant Effect numbers as contaminated until checked at sequence identity.
-DMS_FILE="${DMS_FILE:-/storage/users/ddofer/data/dms_cosent.parquet}"
+DMS_FILE="${DMS_FILE-/storage/users/ddofer/data/dms_cosent.parquet}"
 DMS_MAX_ROWS="${DMS_MAX_ROWS:-1000000}"
 
 BATCH_SIZE="${BATCH_SIZE:-2048}"       # per device; x NUM_PROCESSES with gather on
@@ -100,6 +99,7 @@ BATCH_SIZE="${BATCH_SIZE:-2048}"       # per device; x NUM_PROCESSES with gather
 MINI_BATCH="${MINI_BATCH:-128}"
 PRIMARY_LOSS="${PRIMARY_LOSS:-cached_mnrl}"
 MAX_PAIRS_PER_CLUSTER="${MAX_PAIRS_PER_CLUSTER:-10}"
+AFDB_FILE="${AFDB_FILE:-$DATA/afdb_sorted.parquet}"
 STRING_FILE="${STRING_FILE:-stringdb_train_15M.parquet}"
 MAX_MAP_ROWS="${MAX_MAP_ROWS:-0}"
 MAX_STEPS="${MAX_STEPS:-0}"
@@ -152,8 +152,8 @@ else
   EXTRA_ARGS+=(--no-matryoshka)
 fi
 
-for f in pfam_sorted.parquet afdb_sorted.parquet "$STRING_FILE"; do
-  [[ -f "$DATA/$f" ]] || { echo "MISSING: $DATA/$f" >&2; exit 1; }
+for f in "$DATA/pfam_sorted.parquet" "$AFDB_FILE" "$DATA/$STRING_FILE"; do
+  [[ -f "$f" ]] || { echo "MISSING: $f" >&2; exit 1; }
 done
 if [[ -n "$DMS_FILE" ]]; then
   [[ -f "$DMS_FILE" ]] || { echo "MISSING: $DMS_FILE" >&2; exit 1; }
@@ -175,7 +175,7 @@ uv run --no-sync accelerate launch --num_processes "$NUM_PROCESSES" --mixed_prec
   protein_pipeline.py train \
   --model "$MODEL" \
   --files "$DATA/pfam_sorted.parquet" \
-          "$DATA/afdb_sorted.parquet" \
+          "$AFDB_FILE" \
           "$DATA/$STRING_FILE" \
   "${DMS_ARGS[@]}" \
   --loss_mode multi --multi_primary_loss "$PRIMARY_LOSS" \
