@@ -166,6 +166,8 @@ def retrieval_embeddings(model, sequences, batch_size, *, pooled):
                     key: np.empty((len(sequences), width), np.float32)
                     for key in RETRIEVAL_READOUTS
                 }
+                if model.projection is not None:
+                    dense["search_projection"] = np.empty_like(dense["residue_mean"])
         # Historical pooling includes the two boundary tokens. Historical MaxSim excludes them.
         columns = torch.arange(hidden.size(1), device=model.device)
         nres = torch.tensor(lengths[ids], device=model.device)
@@ -183,6 +185,8 @@ def retrieval_embeddings(model, sequences, batch_size, *, pooled):
         if pooled:
             dense["residue_mean"][ids] = out["feature_embedding"].cpu().numpy()
             dense["archived_mean"][ids] = mean_residues(hidden, attention).cpu().numpy()
+            if "search_projection" in dense:
+                dense["search_projection"][ids] = out["search_embedding"].cpu().numpy()
     return index, dense
 
 
@@ -243,7 +247,10 @@ def compare_scope(predictions, archives):
     """Paired comparisons within the same locked ordered query panel."""
     selected = predictions["selected"]
     report = {}
-    for pooling in RETRIEVAL_READOUTS:
+    readouts = list(RETRIEVAL_READOUTS)
+    if "search_projection|family|eligible" in selected:
+        readouts.append("search_projection")
+    for pooling in readouts:
         for task in ("family", "other_family"):
             root = f"{pooling}|{task}"
             eligible = selected[f"{root}|eligible"]
@@ -253,26 +260,44 @@ def compare_scope(predictions, archives):
                 "paired": {},
             }
             for name, arrays in predictions.items():
-                np.testing.assert_array_equal(eligible, arrays[f"{root}|eligible"])
+                # Encoders without a learned projection use their residue mean for search.
+                source = (
+                    root
+                    if pooling != "search_projection" or f"{root}|eligible" in arrays
+                    else f"residue_mean|{task}"
+                )
+                np.testing.assert_array_equal(eligible, arrays[f"{source}|eligible"])
                 values = {
-                    mode: scope_means(arrays, f"{root}|{mode}", eligible)
+                    mode: scope_means(arrays, f"{source}|{mode}", eligible)
                     for mode in ("pooled", "raw", "white_fp16")
                 }
                 values["coverage_at_30"] = float(
-                    arrays[f"{root}|coverage_at_30"][eligible].mean()
+                    arrays[f"{source}|coverage_at_30"][eligible].mean()
                 )
                 row["encoders"][name] = values
-
-            for name, arrays in predictions.items():
                 row["paired"][name + "_whitened_minus_raw"] = paired_scope(
-                    eligible, arrays, f"{root}|white_fp16", arrays, f"{root}|raw"
+                    eligible, arrays, f"{source}|white_fp16", arrays, f"{source}|raw"
                 )
                 if name != "selected":
                     for mode in ("pooled", "raw", "white_fp16"):
-                        prefix = f"{root}|{mode}"
                         row["paired"][f"selected_minus_{name}_{mode}"] = paired_scope(
-                            eligible, selected, prefix, arrays, prefix
+                            eligible,
+                            selected,
+                            f"{root}|{mode}",
+                            arrays,
+                            f"{source}|{mode}",
                         )
+            if pooling == "search_projection":
+                for mode in ("pooled", "raw", "white_fp16"):
+                    row["paired"][f"projection_minus_residue_mean_{mode}"] = (
+                        paired_scope(
+                            eligible,
+                            selected,
+                            f"{root}|{mode}",
+                            selected,
+                            f"residue_mean|{task}|{mode}",
+                        )
+                    )
             if archives is not None:
                 historical, mmseqs = archives
                 np.testing.assert_array_equal(eligible, historical[f"{task}|eligible"])

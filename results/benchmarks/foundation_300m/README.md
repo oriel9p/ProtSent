@@ -34,6 +34,8 @@ After 1,600 cycles the model matched archived ProtSent on structural retrieval a
 
 The selected encoder had seen 1,075,200 AFDB pairs and 1,888,047 UniRef50 sequences at this checkpoint, with 431 million input residues from each source. Of the positive pairs, 62.3% joined different AFDB50 sequence clusters within the same Foldseek structural group. MaxSim and whitening enter the final retrieval evaluation.
 
+The final SCOPe evaluation also tests the learned search projection as a shortlist generator. For each shortlist, the raw and whitened MaxSim readouts rerank the same 30 candidates. The report compares the projected and residue-mean shortlists on the same queries. Encoders without a projection use their residue mean. This secondary comparison enters the report after checkpoint selection. [Final evaluator](../../../campaign/foundation_final.py)
+
 | Stage | Slurm job | Saved result under `/storage/users/ddofer/protsent_foundation` |
 |---|---|---|
 | Direct and projected training, 144 cycles | 62656 and 62672 direct, 62673 projected | `direct/`, `projected/` |
