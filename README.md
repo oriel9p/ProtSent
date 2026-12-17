@@ -8,9 +8,11 @@ In post-submission experiments, the same ProtSent-ESMC-300M checkpoint reached *
 
 ProtSent trains protein language models to place related sequences near one another. The ICLR ESM-2 models use Pfam families, AlphaFold DB structural clusters and STRING interactions. The ESM-C model also uses deep mutational scanning data. [Training runs and checkpoints](RUNS.md)
 
-**Models:** [ProtSent-ESM2-35M](https://huggingface.co/oriel9p/protsent-esm2-35M) | [ProtSent-ESM2-150M](https://huggingface.co/oriel9p/protsent-esm2-150M) | [ProtSent-V2-35M](https://huggingface.co/GrimSqueaker/ProtSent-V2-35M) | [ProtSent-V2-150M](https://huggingface.co/GrimSqueaker/ProtSent-V2-150M)
+**Models:** [ProtSent-ESM2-35M](https://huggingface.co/oriel9p/protsent-esm2-35M) | [ProtSent-ESM2-150M](https://huggingface.co/oriel9p/protsent-esm2-150M) | [ProtSent-V2-35M](https://huggingface.co/GrimSqueaker/ProtSent-V2-35M) | [ProtSent-V2-150M](https://huggingface.co/GrimSqueaker/ProtSent-V2-150M) | [ProtSent-V2-ESMC-300M](https://huggingface.co/GrimSqueaker/ProtSent-V2-ESMC-300M)
 
 ## Where the results are
+
+[What does ProtSent add beyond whitening?](results/benchmarks/foundation_300m/fast_pool_20261217/README.md) compares all three paper checkpoints with whitened backbones, then reports the separate December ESM-C experiments on retrieval and property prediction.
 
 Start with **[RUNS.md](RUNS.md)** — one section per trained model, what it was trained on,
 where its numbers live, and which figures are authoritative when two exist.
